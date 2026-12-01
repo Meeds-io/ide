@@ -29,10 +29,12 @@ import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -255,6 +257,7 @@ public class StaticResourceMcpToolTest {
   }
 
   @Test
+  @SneakyThrows
   public void aContentOverTheSizeIsRefusedAndOneAtTheSizeAccepted() {
     ReflectionTestUtils.setField(tool, "contentMaxBytes", 4L);
     assertEquals(StaticResourceMcpTool.CONTENT_NOT_ACCEPTED, refusal(null, "CSS", "main", "a{}é", null));
@@ -264,6 +267,37 @@ public class StaticResourceMcpToolTest {
     assertEquals(StaticResourceMcpTool.CONTENT_NOT_ACCEPTED,
                  refusal(null, "JS", "main", "x".repeat((int) StaticResourceMcpTool.DEFAULT_MAX_BYTES + 1), null));
     verifyNoInteractions(staticResourceService);
+
+    when(staticResourceService.createStaticResource(any(), eq(USER))).thenAnswer(i -> {
+      Widget widget = i.getArgument(0);
+      widget.setId(12L);
+      return widget;
+    });
+    ReflectionTestUtils.setField(tool, "contentMaxBytes", 4L);
+    String fourBytes = "é{}";
+    assertEquals(4, fourBytes.getBytes(StandardCharsets.UTF_8).length);
+    assertEquals(fourBytes, tool.setSiteStaticResource(SITE_ID, null, "CSS", "main", fourBytes, null, null).content());
+    ReflectionTestUtils.setField(tool, "contentMaxBytes", 0L);
+    String defaultSize = "x".repeat((int) StaticResourceMcpTool.DEFAULT_MAX_BYTES);
+    assertEquals(defaultSize, tool.setSiteStaticResource(SITE_ID, null, "JS", "main", defaultSize, null, null).content());
+    verify(staticResourceService, times(2)).createStaticResource(any(), eq(USER));
+  }
+
+  @Test
+  @SneakyThrows
+  public void aNameOverTheLengthIsRefusedAndOneAtTheLengthAccepted() {
+    assertEquals(StaticResourceMcpTool.NAME_NOT_ACCEPTED,
+                 refusal(null, "CSS", "n".repeat(StaticResourceMcpTool.NAME_MAX_LENGTH + 1), "a{}", null));
+    verifyNoInteractions(staticResourceService);
+
+    when(staticResourceService.createStaticResource(any(), eq(USER))).thenAnswer(i -> {
+      Widget widget = i.getArgument(0);
+      widget.setId(12L);
+      return widget;
+    });
+    String longestName = "n".repeat(StaticResourceMcpTool.NAME_MAX_LENGTH);
+    assertEquals(longestName, tool.setSiteStaticResource(SITE_ID, null, "CSS", longestName, "a{}", null, null).name());
+    verify(staticResourceService).createStaticResource(any(), eq(USER));
   }
 
   @Test
