@@ -36,8 +36,6 @@ import org.exoplatform.portal.pom.spi.portlet.Portlet;
 import io.meeds.layout.model.PortletInstancePreference;
 import io.meeds.layout.plugin.PortletInstancePreferencePlugin;
 
-import lombok.SneakyThrows;
-
 @Service
 public class WidgetPortletInstancePreferencePlugin implements PortletInstancePreferencePlugin {
 
@@ -57,7 +55,6 @@ public class WidgetPortletInstancePreferencePlugin implements PortletInstancePre
   }
 
   @Override
-  @SneakyThrows
   public List<PortletInstancePreference> generatePreferences(Application application,
                                                              Portlet preferences,
                                                              PortletInstanceContext portletInstanceContext) {
@@ -72,10 +69,11 @@ public class WidgetPortletInstancePreferencePlugin implements PortletInstancePre
         if (preferences != null) {
           widgetId = Long.parseLong(preferences.getPreference(WIDGET_ID_PARAM).getValue());
         }
-        Widget widget = widgetService.getWidget(widgetId);
+        // an export has no reader: an unpublished copy, like an id no widget has, reads as no widget
+        Widget widget = widgetService.getReadableWidget(widgetId, null);
         Map<String, String> content = new HashMap<>();
-        if (widgetService.isDraftCopy(widget)) {
-          // an unpublished copy is never exported: the template starts from an empty widget
+        if (widget == null) {
+          // the template starts from an empty widget
           content.put("html", null);
           content.put("js", null);
           content.put("css", null);
