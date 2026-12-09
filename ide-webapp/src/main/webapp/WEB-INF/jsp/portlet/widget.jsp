@@ -8,13 +8,8 @@
 <%
   String[] widgetIdValues = (String[]) request.getAttribute("widgetId");
   String widgetId = widgetIdValues[0];
-  Widget widget = null;
-  try {
-    widget = ExoContainerContext.getService(WidgetService.class)
-        .getWidget(Long.parseLong(widgetId), request.getRemoteUser());
-  } catch (IllegalAccessException e) {
-    widget = null;
-  }
+  Widget widget = ExoContainerContext.getService(WidgetService.class)
+      .getReadableWidget(Long.parseLong(widgetId), request.getRemoteUser());
   if (widget != null) {
     long widgetLastModified = widget.getModifiedDate()
        .toEpochSecond(ZoneOffset.UTC);

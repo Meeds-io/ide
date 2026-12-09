@@ -138,6 +138,21 @@ public class WidgetService {
   }
 
   /**
+   * The widget as a reader may see it, for the paths that render or export a
+   * window's widget rather than answer a request: an unpublished copy the
+   * reader may not edit the layout of reads exactly as an id no widget has,
+   * as no widget, so that no outcome tells the two apart
+   *
+   * @param id the widget id
+   * @param username the reader, null when there is none
+   * @return the widget; null when no widget has that id or when it is an
+   *         unpublished copy the reader may not edit the layout of
+   */
+  public Widget getReadableWidget(long id, String username) {
+    return readableOrNull(widgetStorage.getWidget(id), username);
+  }
+
+  /**
    * @param widget a widget
    * @return whether it is a copy made for a draft window and not published
    *         yet
@@ -157,9 +172,9 @@ public class WidgetService {
    *
    * @param context the window
    * @return the code; null when the window has none: no data.init, and no
-   *         widgetId naming a widget and no catalog instance widget, or a
-   *         widgetId naming an unpublished copy the user may not read, which
-   *         stops the read with no fallback
+   *         widgetId naming a widget the user may read and no catalog
+   *         instance widget; a widgetId naming an unpublished copy the user
+   *         may not read is read as one naming a deleted widget
    */
   public ApplicationCode readWidgetCodeOnApplication(ApplicationSettingsContext context) {
     Widget widget = sourceWidget(context.getPreferences(), context.getUsername());
@@ -325,8 +340,9 @@ public class WidgetService {
    * instance's widget; unlike the render, a widgetId naming a deleted widget
    * also falls back to the catalog instance, so the tool can repair the
    * window. Read as the user: an
-   * unpublished copy the user may not edit the layout of reads as no code,
-   * so a widgetId preference forged on another layout's window leaks nothing
+   * unpublished copy the user may not edit the layout of reads exactly as a
+   * deleted widget, so that a widgetId naming a copy of another layout leaks
+   * neither the copy's code nor its existence
    */
   private Widget sourceWidget(Map<String, String> preferences, String username) {
     if (preferences == null) {
@@ -337,9 +353,9 @@ public class WidgetService {
       Widget imported = StringUtils.isBlank(dataInit) ? null : JsonUtils.fromJsonString(dataInit, Widget.class);
       return imported == null ? new Widget() : imported;
     }
-    Widget referenced = widgetOf(preferences.get(WIDGET_ID_PREFERENCE));
+    Widget referenced = readableOrNull(widgetOf(preferences.get(WIDGET_ID_PREFERENCE)), username);
     if (referenced != null) {
-      return readableOrNull(referenced, username);
+      return referenced;
     }
     String portletInstanceId = preferences.get(PORTLET_INSTANCE_ID_PREFERENCE);
     return NumberUtils.isDigits(portletInstanceId) ? getWidgetByPortletId(Long.parseLong(portletInstanceId)) : null;

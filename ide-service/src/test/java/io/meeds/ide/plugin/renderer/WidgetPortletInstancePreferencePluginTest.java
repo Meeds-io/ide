@@ -65,7 +65,7 @@ class WidgetPortletInstancePreferencePluginTest {
   }
 
   @Test
-  void generatePreferences() throws ObjectNotFoundException {
+  void generatePreferences() {
     Map<String, Preference> map = new HashMap<>();
     map.put(DATA_PREF_NAME, new Preference(SETTING_NAME, "value", false));
     map.remove(DATA_PREF_NAME);
@@ -74,7 +74,7 @@ class WidgetPortletInstancePreferencePluginTest {
     widget.setJs("Js");
     widget.setHtml("Html");
     widget.setCss("Css");
-    when(widgetService.getWidget(1L)).thenReturn(widget);
+    when(widgetService.getReadableWidget(1L, null)).thenReturn(widget);
     Portlet preferences = new Portlet(map);
     List<PortletInstancePreference> generatedPreferences =
                                                          widgetPortletInstancePreferencePlugin.generatePreferences(null,
@@ -95,25 +95,36 @@ class WidgetPortletInstancePreferencePluginTest {
   }
 
   @Test
-  void anUnpublishedCopyIsExportedAsAnEmptyWidgetWithNoWidgetId() throws ObjectNotFoundException {
-    Map<String, Preference> map = new HashMap<>();
-    map.put(WIDGET_ID_PREF_NAME, new Preference(SETTING_NAME, "1", false));
+  void anUnpublishedCopyAndAnUnknownIdAreExportedAsTheSameEmptyWidgetWithNoWidgetId() throws ObjectNotFoundException {
     Widget copy = new Widget();
     copy.setId(1L);
     copy.setHtml("Html");
     copy.setJs("Js");
+    // the ungated read hands the copy over and refuses the unknown id apart; the export asks as a reader that is none
     when(widgetService.getWidget(1L)).thenReturn(copy);
     when(widgetService.isDraftCopy(copy)).thenReturn(true);
+    when(widgetService.getWidget(2L)).thenThrow(new ObjectNotFoundException("Widget with id 2 doesn't exists"));
+    when(widgetService.getReadableWidget(1L, null)).thenReturn(null);
+    when(widgetService.getReadableWidget(2L, null)).thenReturn(null);
 
-    List<PortletInstancePreference> exported = widgetPortletInstancePreferencePlugin.generatePreferences(null,
-                                                                                                        new Portlet(map),
-                                                                                                        new PortletInstanceContext(true,
-                                                                                                                                   null));
+    List<PortletInstancePreference> exportedCopy = export("1");
 
-    assertEquals(1, exported.size());
-    assertEquals(DATA_PREF_NAME, exported.getFirst().getName());
-    assertFalse(exported.getFirst().getValue().contains("Html"));
-    assertFalse(exported.getFirst().getValue().contains("Js"));
+    assertEquals(1, exportedCopy.size());
+    assertEquals(DATA_PREF_NAME, exportedCopy.getFirst().getName());
+    assertFalse(exportedCopy.getFirst().getValue().contains("Html"));
+    assertFalse(exportedCopy.getFirst().getValue().contains("Js"));
+    List<PortletInstancePreference> exportedUnknown = export("2");
+    assertEquals(1, exportedUnknown.size());
+    assertEquals(exportedCopy.getFirst().getName(), exportedUnknown.getFirst().getName());
+    assertEquals(exportedCopy.getFirst().getValue(), exportedUnknown.getFirst().getValue());
+  }
+
+  private List<PortletInstancePreference> export(String widgetId) {
+    Map<String, Preference> map = new HashMap<>();
+    map.put(WIDGET_ID_PREF_NAME, new Preference(SETTING_NAME, widgetId, false));
+    return widgetPortletInstancePreferencePlugin.generatePreferences(null,
+                                                                     new Portlet(map),
+                                                                     new PortletInstanceContext(true, null));
   }
 
 }
