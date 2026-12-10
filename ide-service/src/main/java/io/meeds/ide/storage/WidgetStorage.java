@@ -23,6 +23,7 @@ import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Component;
 
 import io.meeds.ide.dao.WidgetDAO;
@@ -36,7 +37,9 @@ import java.util.Map;
 @Component
 public class WidgetStorage {
 
-  private static final String CACHE_NAME = "ide.widget";
+  private static final String CACHE_NAME               = "ide.widget";
+
+  private static final String WITH_PROPERTY_CACHE_NAME = "ide.widgetsWithProperty";
 
   @Autowired
   private WidgetDAO           widgetDAO;
@@ -48,7 +51,10 @@ public class WidgetStorage {
                     .orElse(null);
   }
 
-  @CacheEvict(value = CACHE_NAME, allEntries = true)
+  @Caching(evict = {
+      @CacheEvict(value = CACHE_NAME, allEntries = true),
+      @CacheEvict(value = WITH_PROPERTY_CACHE_NAME, allEntries = true),
+  })
   public Widget createWidget(Widget widget) {
     widget.setId(null);
     WidgetEntity widgetEntity = Utils.toEntity(widget);
@@ -56,14 +62,20 @@ public class WidgetStorage {
     return Utils.fromEntity(widgetEntity);
   }
 
-  @CacheEvict(value = CACHE_NAME, allEntries = true)
+  @Caching(evict = {
+      @CacheEvict(value = CACHE_NAME, allEntries = true),
+      @CacheEvict(value = WITH_PROPERTY_CACHE_NAME, allEntries = true),
+  })
   public Widget updateWidget(Widget widget) {
     WidgetEntity widgetEntity = Utils.toEntity(widget);
     widgetEntity = widgetDAO.save(widgetEntity);
     return Utils.fromEntity(widgetEntity);
   }
 
-  @CacheEvict(value = CACHE_NAME, allEntries = true)
+  @Caching(evict = {
+      @CacheEvict(value = CACHE_NAME, allEntries = true),
+      @CacheEvict(value = WITH_PROPERTY_CACHE_NAME, allEntries = true),
+  })
   public void deleteWidgetById(long widgetId) throws ObjectNotFoundException {
     if (!widgetDAO.existsById(widgetId)) {
       throw new ObjectNotFoundException(String.format("Widget with id %s doesn't exist", widgetId));
@@ -71,9 +83,21 @@ public class WidgetStorage {
     widgetDAO.deleteById(widgetId);
   }
 
-  @Cacheable(value = CACHE_NAME)
   public List<Widget> getWidgetsByProperties(Map<String, String> properties) {
     return widgetDAO.findAll(WidgetQueryBuilder.hasProperties(properties)).stream().map(Utils::fromEntity).toList();
+  }
+
+  /**
+   * Retrieves the widgets that carry a property of this name, whatever its
+   * value, loaded in one query and cached as one entry per property name until
+   * any widget is created, updated or deleted
+   *
+   * @param propertyName the property's name
+   * @return the widgets, unmodifiable
+   */
+  @Cacheable(value = WITH_PROPERTY_CACHE_NAME, sync = true)
+  public List<Widget> getWidgetsWithProperty(String propertyName) {
+    return widgetDAO.findAll(WidgetQueryBuilder.hasProperty(propertyName)).stream().map(Utils::fromEntity).toList();
   }
 
   public Widget getWidgetByPortletId(long portletInstanceId) {
