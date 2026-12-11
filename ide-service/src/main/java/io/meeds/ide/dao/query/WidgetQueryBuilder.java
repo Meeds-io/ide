@@ -51,4 +51,26 @@ public class WidgetQueryBuilder {
       return finalPredicate;
     };
   }
+
+  /**
+   * Selects the widgets that carry a property of this name, whatever its
+   * value, with their properties fetched in the same query
+   *
+   * @param propertyName the property's name
+   * @return the specification
+   */
+  public static Specification<WidgetEntity> hasProperty(String propertyName) {
+    return (Root<WidgetEntity> root, CriteriaQuery<?> query, CriteriaBuilder cb) -> {
+      Objects.requireNonNull(query).distinct(true);
+      root.fetch("properties", JoinType.LEFT);
+
+      Subquery<Long> subquery = query.subquery(Long.class);
+      Root<WidgetEntity> subRoot = subquery.from(WidgetEntity.class);
+      MapJoin<WidgetEntity, String, String> subPropertiesJoin = subRoot.joinMap("properties");
+      subquery.select(cb.literal(1L))
+              .where(cb.equal(subRoot.get("id"), root.get("id")),
+                     cb.equal(subPropertiesJoin.key(), propertyName));
+      return cb.exists(subquery);
+    };
+  }
 }
