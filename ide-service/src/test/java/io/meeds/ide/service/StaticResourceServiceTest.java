@@ -19,7 +19,6 @@
 package io.meeds.ide.service;
 
 import static io.meeds.ide.service.StaticResourceService.ENABLED;
-import static io.meeds.ide.service.StaticResourceService.POSITION;
 import static io.meeds.ide.service.WidgetService.IDE_WIDGET_CREATED_EVENT;
 import static io.meeds.ide.service.WidgetService.IDE_WIDGET_UPDATED_EVENT;
 import static org.junit.jupiter.api.Assertions.*;
@@ -93,10 +92,11 @@ class StaticResourceServiceTest {
     assertThrows(IllegalAccessException.class, () -> staticResourceService.getStaticResources(SITE_NAME, USERNAME));
 
     when(layoutAclService.isAdministrator(USERNAME)).thenReturn(true);
-    Map<String, String> filters = new LinkedHashMap<>();
-    filters.put("siteName", SITE_NAME);
-    staticResourceService.getStaticResources(SITE_NAME, USERNAME);
-    verify(widgetStorage).getWidgetsByProperties(filters);
+    Widget ofSite = resource(8L, WidgetType.CSS, "a{}", SITE_NAME);
+    Widget ofOtherSite = resource(9L, WidgetType.JS, "x()", "otherSite");
+    when(widgetStorage.getWidgetsWithProperty("siteName")).thenReturn(List.of(ofSite, ofOtherSite));
+    assertEquals(List.of(ofSite), staticResourceService.getStaticResources(SITE_NAME, USERNAME));
+    verify(widgetStorage, never()).getWidgetsByProperties(any());
   }
 
   @Test
@@ -120,21 +120,57 @@ class StaticResourceServiceTest {
 
   @Test
   void getStaticResourceApplications() {
-    Map<String, String> filters = new LinkedHashMap<>();
-    filters.put(SITE_NAME, "siteName");
-    filters.put(POSITION, "END_OF_BODY");
-    filters.put(ENABLED, "true");
-
     NavigationConfigurationService navigationConfigurationService = mock(NavigationConfigurationService.class);
     when(navigationConfigurationService.isMetaSiteNavigation("siteName")).thenReturn(true);
-
     COMMONS_UTILS_UTIL.when(() -> CommonsUtils.getService(NavigationConfigurationService.class)).thenReturn(navigationConfigurationService);
-    when(widgetStorage.getWidgetsByProperties(filters)).thenReturn(List.of(widget));
+    when(userPortalConfigService.getMetaPortal()).thenReturn("global");
+    Widget atEndOfBody = resource(1L, WidgetType.JS, "x()", "siteName", "END_OF_BODY", "true");
+    Widget withoutPosition = resource(2L, WidgetType.JS, "y()", "siteName", "", "true");
+    Widget inHead = resource(3L, WidgetType.CSS, "a{}", "siteName", "START_OF_HEAD", "true");
+    Widget disabled = resource(4L, WidgetType.JS, "z()", "siteName", "END_OF_BODY", "false");
+    Widget ofOtherSite = resource(5L, WidgetType.JS, "w()", "otherSite", "END_OF_BODY", "true");
+    Widget ofMetaSite = resource(6L, WidgetType.JS, "v()", "global", "END_OF_BODY", "true");
+    when(widgetStorage.getWidgetsWithProperty("siteName")).thenReturn(List.of(withoutPosition,
+                                                                               atEndOfBody,
+                                                                               inHead,
+                                                                               disabled,
+                                                                               ofOtherSite,
+                                                                               ofMetaSite));
 
     List<Application> apps = staticResourceService.getStaticResourceApplications("siteName", "END_OF_BODY");
-    assertEquals(1, apps.size());
-
+    assertEquals(List.of("1", "2", "6"), apps.stream().map(Application::getStorageId).toList());
     assertEquals("ide/WidgetPortlet", ((TransientApplicationState) apps.getFirst().getState()).getContentId());
+
+    assertEquals(List.of("3"),
+                 staticResourceService.getStaticResourceApplications("siteName", "START_OF_HEAD")
+                                      .stream()
+                                      .map(Application::getStorageId)
+                                      .toList());
+    assertEquals(List.of(),
+                 staticResourceService.getStaticResourceApplications("siteName", "START_OF_BODY"));
+    assertEquals(List.of("2"),
+                 staticResourceService.getStaticResourceApplications("siteName", "")
+                                      .stream()
+                                      .map(Application::getStorageId)
+                                      .toList());
+    verify(widgetStorage, never()).getWidgetsByProperties(any());
+  }
+
+  @Test
+  void getStaticResourceApplicationsOfASiteWithoutResourceIsEmpty() {
+    NavigationConfigurationService navigationConfigurationService = mock(NavigationConfigurationService.class);
+    COMMONS_UTILS_UTIL.when(() -> CommonsUtils.getService(NavigationConfigurationService.class)).thenReturn(navigationConfigurationService);
+    when(userPortalConfigService.getMetaPortal()).thenReturn("global");
+    when(widgetStorage.getWidgetsWithProperty("siteName")).thenReturn(List.of(resource(1L,
+                                                                                        WidgetType.JS,
+                                                                                        "x()",
+                                                                                        "otherSite",
+                                                                                        "END_OF_BODY",
+                                                                                        "true")));
+
+    assertEquals(List.of(), staticResourceService.getStaticResourceApplications("/spaces/a_space", "END_OF_BODY"));
+    verify(widgetStorage, times(2)).getWidgetsWithProperty("siteName");
+    verify(widgetStorage, never()).getWidgetsByProperties(any());
   }
 
   @Test
@@ -245,11 +281,20 @@ class StaticResourceServiceTest {
   }
 
   private Widget resource(long id, WidgetType type, String content, String siteName) {
+    return resource(id, type, content, siteName, "START_OF_HEAD", "true");
+  }
+
+  private Widget resource(long id, // NOSONAR
+                          WidgetType type,
+                          String content,
+                          String siteName,
+                          String position,
+                          String enabled) {
     Map<String, String> properties = new LinkedHashMap<>();
     properties.put("siteName", siteName);
     properties.put("resourceName", "brand");
-    properties.put("position", "START_OF_HEAD");
-    properties.put("enabled", "true");
+    properties.put("position", position);
+    properties.put("enabled", enabled);
     Widget resource = new Widget();
     resource.setId(id);
     resource.setType(type);

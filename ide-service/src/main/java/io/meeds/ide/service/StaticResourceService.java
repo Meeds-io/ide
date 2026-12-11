@@ -62,6 +62,10 @@ public class StaticResourceService {
 
   private static final String            SPACE_SITE_TYPE_PREFIX = "/spaces/";
 
+  private static final String            END_OF_BODY            = "END_OF_BODY";
+
+  private static final String            TRUE                   = "true";
+
   @Autowired
   private LayoutAclService               layoutAclService;
 
@@ -83,9 +87,9 @@ public class StaticResourceService {
     if (!layoutAclService.isAdministrator(username)) {
       throw new IllegalAccessException(NOT_ADMINISTRATOR_USER);
     }
-    Map<String, String> filters = new LinkedHashMap<>();
-    filters.put(SITE_NAME, siteName);
-    return widgetStorage.getWidgetsByProperties(filters);
+    return getAllStaticResources().stream()
+                                  .filter(widget -> isOfSite(widget, siteName))
+                                  .toList();
   }
 
   /**
@@ -197,21 +201,29 @@ public class StaticResourceService {
   }
 
   private List<Widget> getWidgetsBySite(String siteName, String applicationPosition) {
-    Map<String, String> filters = createFilters(siteName, applicationPosition);
-    List<Widget> widgets = new ArrayList<>(widgetStorage.getWidgetsByProperties(filters));
-    if ("END_OF_BODY".equals(applicationPosition)) {
-      filters.put(POSITION, "");
-      widgets.addAll(widgetStorage.getWidgetsByProperties(filters));
+    List<Widget> siteResources = getAllStaticResources().stream()
+                                                        .filter(widget -> isOfSite(widget, siteName))
+                                                        .filter(widget -> TRUE.equals(widget.getProperties().get(ENABLED)))
+                                                        .toList();
+    if (siteResources.isEmpty() || applicationPosition == null) {
+      return Collections.emptyList();
+    }
+    List<Widget> widgets = new ArrayList<>(siteResources.stream()
+                                                        .filter(widget -> applicationPosition.equals(widget.getProperties()
+                                                                                                           .get(POSITION)))
+                                                        .toList());
+    if (END_OF_BODY.equals(applicationPosition)) {
+      siteResources.stream().filter(widget -> "".equals(widget.getProperties().get(POSITION))).forEach(widgets::add);
     }
     return widgets;
   }
 
-  private Map<String, String> createFilters(String siteName, String applicationPosition) {
-    Map<String, String> filters = new LinkedHashMap<>();
-    filters.put(SITE_NAME, siteName);
-    filters.put(POSITION, applicationPosition);
-    filters.put(ENABLED, "true");
-    return filters;
+  private List<Widget> getAllStaticResources() {
+    return widgetStorage.getWidgetsWithProperty(SITE_NAME);
+  }
+
+  private boolean isOfSite(Widget widget, String siteName) {
+    return siteName != null && widget.getProperties() != null && siteName.equals(widget.getProperties().get(SITE_NAME));
   }
 
   private Application toApplication(Widget widget) {
