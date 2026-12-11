@@ -207,6 +207,26 @@ public class WidgetServiceTest {
   }
 
   @Test
+  public void anUnpublishedCopyTheReaderMayNotReadAnswersExactlyAsAnIdNoWidgetHas() throws Exception {
+    Widget copy = copy(7L, "portal::test::home", "21");
+    copy.setHtml(HTML_CONTENT);
+    when(widgetStorage.getWidget(7L)).thenReturn(copy);
+    Widget published = new Widget();
+    published.setId(8L);
+    when(widgetStorage.getWidget(8L)).thenReturn(published);
+
+    assertNull(widgetService.getReadableWidget(7L, USERNAME));
+    assertNull(widgetService.getReadableWidget(99L, USERNAME));
+    assertNull(widgetService.getReadableWidget(7L, null));
+    assertNull(widgetService.getReadableWidget(99L, null));
+    assertSame(published, widgetService.getReadableWidget(8L, null));
+    assertSame(published, widgetService.getReadableWidget(8L, USERNAME));
+    when(layoutAclService.canEditPage(PageKey.parse("portal::test::home"), USERNAME)).thenReturn(true);
+    assertSame(copy, widgetService.getReadableWidget(7L, USERNAME));
+    assertNull(widgetService.getReadableWidget(7L, "otherUser"));
+  }
+
+  @Test
   public void theCodeOfAWindowIsReadFromItsDataInitElseItsWidgetElseTheInstanceWidget() throws Exception {
     Widget stored = new Widget();
     stored.setHtml(HTML_CONTENT);
@@ -449,16 +469,20 @@ public class WidgetServiceTest {
   }
 
   @Test
-  public void anUnpublishedCopyForgedOnAnotherWindowReadsAsNoCodeAndIsNeverCopiedFrom() throws Exception {
+  public void anUnpublishedCopyOfAnotherLayoutReadsAsADeletedWidgetAndIsNeverCopiedFrom() throws Exception {
     Widget foreign = copy(7L, "portal::other::page", "99");
     foreign.setHtml(HTML_CONTENT);
     when(widgetStorage.getWidget(7L)).thenReturn(foreign);
 
     assertNull(widgetService.readWidgetCodeOnApplication(context(20, Map.of("widgetId", "7"))));
+    assertNull(widgetService.readWidgetCodeOnApplication(context(20, Map.of("widgetId", "66"))));
     Widget instance = new Widget();
     instance.setJs(JS_CONTENT);
     when(widgetStorage.getWidgetByPortletId(3L)).thenReturn(instance);
-    assertNull(widgetService.readWidgetCodeOnApplication(context(20, Map.of("widgetId", "7", "portletInstanceId", "3"))));
+    assertEquals(new ApplicationCode(null, null, JS_CONTENT),
+                 widgetService.readWidgetCodeOnApplication(context(20, Map.of("widgetId", "7", "portletInstanceId", "3"))));
+    assertEquals(widgetService.readWidgetCodeOnApplication(context(20, Map.of("widgetId", "66", "portletInstanceId", "3"))),
+                 widgetService.readWidgetCodeOnApplication(context(20, Map.of("widgetId", "7", "portletInstanceId", "3"))));
     when(layoutAclService.canEditPage(PageKey.parse("portal::other::page"), USERNAME)).thenReturn(true);
     assertEquals(new ApplicationCode(HTML_CONTENT, null, null), widgetService.readWidgetCodeOnApplication(context(20, Map.of("widgetId", "7"))));
     when(layoutAclService.canEditPage(PageKey.parse("portal::other::page"), USERNAME)).thenReturn(false);
@@ -473,6 +497,35 @@ public class WidgetServiceTest {
 
     assertNull(result.getHtml());
     assertEquals("b{}", result.getCss());
+    verify(widgetStorage, never()).updateWidget(any());
+  }
+
+  @Test
+  public void aWindowNamingAnUnpublishedCopyOfAnotherLayoutIsWrittenIntoACopySeededFromItsCatalogWidgetAsWhenDeleted() throws Exception {
+    Widget foreign = copy(7L, "portal::other::page", "99");
+    foreign.setHtml("<other/>");
+    foreign.setCss("other{}");
+    when(widgetStorage.getWidget(7L)).thenReturn(foreign);
+    Widget instance = new Widget();
+    instance.setHtml(HTML_CONTENT);
+    instance.setCss(CSS_CONTENT);
+    when(widgetStorage.getWidgetByPortletId(3L)).thenReturn(instance);
+    when(layoutAclService.isAdministrator(USERNAME)).thenReturn(true);
+    when(identityManager.getOrCreateUserIdentity(USERNAME)).thenReturn(identity);
+    when(identity.getId()).thenReturn("1");
+    when(widgetStorage.createWidget(any())).thenAnswer(i -> i.getArgument(0));
+
+    ApplicationSettingsContext refusedCopy = lockedWindow(21, Map.of("widgetId", "7", "portletInstanceId", "3"));
+    Widget seeded = widgetService.updateWidgetCodeOnApplication(refusedCopy, "portal::test::home", null, null, "z()", USERNAME);
+    ApplicationSettingsContext deletedWidget = lockedWindow(21, Map.of("widgetId", "66", "portletInstanceId", "3"));
+    Widget reference = widgetService.updateWidgetCodeOnApplication(deletedWidget, "portal::test::home", null, null, "z()", USERNAME);
+
+    assertEquals(HTML_CONTENT, seeded.getHtml());
+    assertEquals(CSS_CONTENT, seeded.getCss());
+    assertEquals("z()", seeded.getJs());
+    assertEquals(reference.getHtml(), seeded.getHtml());
+    assertEquals(reference.getCss(), seeded.getCss());
+    assertEquals(reference.getJs(), seeded.getJs());
     verify(widgetStorage, never()).updateWidget(any());
   }
 
@@ -553,8 +606,8 @@ public class WidgetServiceTest {
     ApplicationSettingsContext context = context(applicationId, preferences);
     Portlet stored = new Portlet();
     preferences.forEach(stored::setValue);
-    when(layoutService.load(any(PersistentApplicationState.class))).thenReturn(stored);
-    when(applicationSettingsService.runLocked(any(), anyLong(), any())).thenAnswer(i -> i.<LayoutWrite<Object>> getArgument(2).run());
+    doReturn(stored).when(layoutService).load(any(PersistentApplicationState.class));
+    doAnswer(i -> i.<LayoutWrite<Object>> getArgument(2).run()).when(applicationSettingsService).runLocked(any(), anyLong(), any());
     return context;
   }
 
