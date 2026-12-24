@@ -30,6 +30,9 @@
   <artifactId>ide-webapp</artifactId>
   <packaging>war</packaging>
   <name>Meeds:: IDE - Webapp</name>
+  <properties>
+    <exo.test.coverage.ratio>0.12</exo.test.coverage.ratio>
+  </properties>
   <dependencies>
     <dependency>
       <groupId>${project.groupId}</groupId>
@@ -41,6 +44,18 @@
       <groupId>io.meeds.social</groupId>
       <artifactId>social-component-web</artifactId>
       <scope>provided</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>com.vaadin.external.google</groupId>
+          <artifactId>android-json</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
   </dependencies>
   <build>
