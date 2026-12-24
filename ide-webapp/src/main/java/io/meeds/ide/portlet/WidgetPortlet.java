@@ -59,6 +59,26 @@ public class WidgetPortlet extends GenericDispatchedViewPortlet {
 
   private UserACL             userAcl;
 
+  /**
+   * Reads a window preference that holds an id.
+   *
+   * @param values the values of a window preference, as the portlet hands them
+   *          to its pages
+   * @return the first value as a whole number above 0, null when there is none
+   *         or it is not one
+   */
+  public static Long toId(String[] values) {
+    if (values == null || values.length == 0) {
+      return null;
+    }
+    try {
+      long id = Long.parseLong(values[0]);
+      return id > 0 ? id : null;
+    } catch (NumberFormatException e) {
+      return null;
+    }
+  }
+
   @Override
   public void init(PortletConfig config) throws PortletException {
     super.init(config);
@@ -85,7 +105,7 @@ public class WidgetPortlet extends GenericDispatchedViewPortlet {
     prd.include(request, response);
   }
 
-  private void checkPreferences(RenderRequest request) throws PortletException {
+  void checkPreferences(RenderRequest request) throws PortletException {
     PortletPreferences preferences = request.getPreferences();
     if (preferences.getValue(DATA_INIT_PREFERENCE_NAME, null) != null) {
       try {
@@ -113,8 +133,8 @@ public class WidgetPortlet extends GenericDispatchedViewPortlet {
         throw new PortletException("User not allowed to change Widget settings", e);
       }
     }
-    if (preferences.getValue(PORTLET_INSTANCE_ID_PARAM, null) != null && preferences.getValue(WIDGET_ID_PARAM, null) == null) {
-      long portletInstanceId = Long.parseLong(preferences.getValue(PORTLET_INSTANCE_ID_PARAM, null));
+    Long portletInstanceId = toId(new String[] { preferences.getValue(PORTLET_INSTANCE_ID_PARAM, null) });
+    if (portletInstanceId != null && toId(new String[] { preferences.getValue(WIDGET_ID_PARAM, null) }) == null) {
       Identity identity = Utils.getViewerIdentity();
       try {
         WidgetService widgetService = ExoContainerContext.getService(WidgetService.class);

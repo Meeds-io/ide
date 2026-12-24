@@ -44,6 +44,11 @@
       <name>layout-css-class</name>
       <value>no-layout-style</value>
     </init-param>
+    <!-- The preferences an administrator alone writes through the layout API -->
+    <init-param>
+      <name>layout-administrator-preferences</name>
+      <value>data.init</value>
+    </init-param>
     <supports>
       <mime-type>text/html</mime-type>
       <portlet-mode>edit</portlet-mode>

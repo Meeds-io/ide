@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.StreamSupport;
 
+import org.apache.commons.lang3.math.NumberUtils;
 import io.meeds.ide.model.Widget;
 import io.meeds.ide.service.WidgetService;
 import io.meeds.layout.model.PortletInstanceContext;
@@ -32,6 +33,7 @@ import org.springframework.stereotype.Service;
 
 import org.exoplatform.portal.config.model.Application;
 import org.exoplatform.portal.pom.spi.portlet.Portlet;
+import org.exoplatform.portal.pom.spi.portlet.Preference;
 
 import io.meeds.layout.model.PortletInstancePreference;
 import io.meeds.layout.plugin.PortletInstancePreferencePlugin;
@@ -65,10 +67,9 @@ public class WidgetPortletInstancePreferencePlugin implements PortletInstancePre
                                                                        preferences.getPreference(DATA_INIT_PREFERENCE_NAME)
                                                                                   .getValue()));
       } else {
-        long widgetId = 0L;
-        if (preferences != null) {
-          widgetId = Long.parseLong(preferences.getPreference(WIDGET_ID_PARAM).getValue());
-        }
+        // no widget id, or one that isn't a whole number, reads as an id no widget has
+        Preference widgetIdPreference = preferences == null ? null : preferences.getPreference(WIDGET_ID_PARAM);
+        long widgetId = widgetIdPreference == null ? 0L : NumberUtils.toLong(widgetIdPreference.getValue());
         // an export has no reader: an unpublished copy, like an id no widget has, reads as no widget
         Widget widget = widgetService.getReadableWidget(widgetId, null);
         Map<String, String> content = new HashMap<>();

@@ -119,6 +119,22 @@ class WidgetPortletInstancePreferencePluginTest {
     assertEquals(exportedCopy.getFirst().getValue(), exportedUnknown.getFirst().getValue());
   }
 
+  @Test
+  void aWindowWithoutAWholeNumberWidgetIdIsExportedAsAnEmptyWidget() {
+    Map<String, Preference> map = new HashMap<>();
+    map.put(SETTING_NAME, new Preference(SETTING_NAME, "value", false));
+    List<PortletInstancePreference> withoutId =
+                                              widgetPortletInstancePreferencePlugin.generatePreferences(null,
+                                                                                                        new Portlet(map),
+                                                                                                        new PortletInstanceContext(true,
+                                                                                                                                   null));
+
+    for (List<PortletInstancePreference> exported : List.of(withoutId, export("none"))) {
+      assertEquals(1, exported.size());
+      assertEquals(DATA_PREF_NAME, exported.getFirst().getName());
+    }
+  }
+
   private List<PortletInstancePreference> export(String widgetId) {
     Map<String, Preference> map = new HashMap<>();
     map.put(WIDGET_ID_PREF_NAME, new Preference(SETTING_NAME, widgetId, false));

@@ -357,8 +357,8 @@ public class WidgetService {
     if (referenced != null) {
       return referenced;
     }
-    String portletInstanceId = preferences.get(PORTLET_INSTANCE_ID_PREFERENCE);
-    return NumberUtils.isDigits(portletInstanceId) ? getWidgetByPortletId(Long.parseLong(portletInstanceId)) : null;
+    long portletInstanceId = NumberUtils.toLong(preferences.get(PORTLET_INSTANCE_ID_PREFERENCE));
+    return portletInstanceId > 0 ? getWidgetByPortletId(portletInstanceId) : null;
   }
 
   private Widget readableOrNull(Widget widget, String username) {
@@ -370,7 +370,8 @@ public class WidgetService {
   }
 
   private Widget widgetOf(String widgetId) {
-    return NumberUtils.isDigits(widgetId) ? widgetStorage.getWidget(Long.parseLong(widgetId)) : null;
+    long id = NumberUtils.toLong(widgetId);
+    return id > 0 ? widgetStorage.getWidget(id) : null;
   }
 
   private void compensateCopy(Widget created) {
@@ -387,9 +388,9 @@ public class WidgetService {
     } else if (object instanceof Application application
                && StringUtils.endsWith(layoutService.getId(application.getState()), "/" + WIDGET_PORTLET_NAME)) {
       Portlet preferences = layoutService.load(application.getState());
-      String widgetId = preferences == null ? null : preferences.getValue(WIDGET_ID_PREFERENCE);
-      if (NumberUtils.isDigits(widgetId)) {
-        ids.add(Long.parseLong(widgetId));
+      long widgetId = preferences == null ? 0L : NumberUtils.toLong(preferences.getValue(WIDGET_ID_PREFERENCE));
+      if (widgetId > 0) {
+        ids.add(widgetId);
       }
     }
   }
