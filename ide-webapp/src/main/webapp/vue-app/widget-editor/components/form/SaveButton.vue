@@ -84,19 +84,11 @@ export default {
       const previewCanvas = await window.html2canvas(codeViewerElement);
       const previewImage = previewCanvas.toDataURL('image/png');
       const previewBlob = this.convertPreviewToFile(previewImage);
-      const uploadId =  await this.$uploadService.upload(previewBlob);
-      await new Promise((resolve, reject) => {
-        const interval = window.setInterval(() => {
-          this.$uploadService.getUploadProgress(uploadId)
-            .then(percent => {
-              if (Number(percent) === 100) {
-                window.clearInterval(interval);
-                resolve();
-              }
-            })
-            .catch(e => reject(e));
-        }, 200);
-      });
+      const uploadId = await this.$uploadService.upload(previewBlob);
+      // the upload request has answered: a single progress check decides
+      if (!uploadId || Number(await this.$uploadService.getUploadProgress(uploadId)) !== 100) {
+        throw new Error('Upload not completed');
+      }
       return await this.$fileAttachmentService.saveAttachments({
         objectType: 'portletInstance',
         objectId: this.$root.portletInstanceId,
