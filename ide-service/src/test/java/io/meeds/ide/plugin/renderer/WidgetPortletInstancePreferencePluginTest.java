@@ -21,6 +21,7 @@ package io.meeds.ide.plugin.renderer;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import java.util.HashMap;
@@ -50,6 +51,8 @@ class WidgetPortletInstancePreferencePluginTest {
   private static final String                   DATA_PREF_NAME      = "data.init";
 
   private static final String                   WIDGET_ID_PREF_NAME = "widgetId";
+
+  private static final String                   INSTANCE_PREF_NAME  = "portletInstanceId";
 
   private static final String                   SETTING_NAME        = "name";
 
@@ -135,9 +138,36 @@ class WidgetPortletInstancePreferencePluginTest {
     }
   }
 
+  @Test
+  void aWindowWithOnlyItsCatalogInstanceIsExportedWithTheWidgetOfTheInstance() {
+    Widget instanceWidget = new Widget();
+    instanceWidget.setId(7L);
+    instanceWidget.setHtml("Html");
+    instanceWidget.setJs("Js");
+    instanceWidget.setCss("Css");
+    when(widgetService.getWidgetByPortletId(3L)).thenReturn(instanceWidget);
+    Preference instanceId = new Preference(SETTING_NAME, "3", false);
+
+    for (Map<String, Preference> map : List.of(Map.of(INSTANCE_PREF_NAME, instanceId),
+                                               Map.of(INSTANCE_PREF_NAME,
+                                                      instanceId,
+                                                      WIDGET_ID_PREF_NAME,
+                                                      new Preference(SETTING_NAME, "none", false)))) {
+      List<PortletInstancePreference> exported = export(new HashMap<>(map));
+      assertEquals(2, exported.size());
+      assertTrue(exported.getFirst().getValue().contains("Html"));
+      assertEquals(WIDGET_ID_PREF_NAME, exported.getLast().getName());
+      assertEquals("7", exported.getLast().getValue());
+    }
+  }
+
   private List<PortletInstancePreference> export(String widgetId) {
     Map<String, Preference> map = new HashMap<>();
     map.put(WIDGET_ID_PREF_NAME, new Preference(SETTING_NAME, widgetId, false));
+    return export(map);
+  }
+
+  private List<PortletInstancePreference> export(Map<String, Preference> map) {
     return widgetPortletInstancePreferencePlugin.generatePreferences(null,
                                                                      new Portlet(map),
                                                                      new PortletInstanceContext(true, null));

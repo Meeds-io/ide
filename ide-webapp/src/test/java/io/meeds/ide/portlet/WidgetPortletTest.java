@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -38,10 +39,21 @@ import javax.portlet.RenderRequest;
 import javax.xml.parsers.DocumentBuilderFactory;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
+import org.exoplatform.container.ExoContainerContext;
+import org.exoplatform.portal.config.model.Application;
+import org.exoplatform.portal.config.model.ApplicationState;
+import org.exoplatform.portal.mop.service.LayoutService;
+import org.exoplatform.portal.pom.spi.portlet.Portlet;
+import org.exoplatform.portal.webui.application.UIPortlet;
+import org.exoplatform.social.core.identity.model.Identity;
+import org.exoplatform.social.webui.Utils;
+
+import io.meeds.ide.model.Widget;
 import io.meeds.ide.service.WidgetService;
 
 class WidgetPortletTest {
@@ -77,6 +89,44 @@ class WidgetPortletTest {
     assertDoesNotThrow(() -> new WidgetPortlet().checkPreferences(request));
 
     verify(preferences, never()).setValue(anyString(), any());
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void aWindowWithACatalogInstanceAndNoWholeNumberWidgetIdTakesTheWidgetOfTheInstance() throws Exception {
+    RenderRequest request = mock(RenderRequest.class);
+    PortletPreferences preferences = mock(PortletPreferences.class);
+    when(request.getPreferences()).thenReturn(preferences);
+    when(preferences.getValue("portletInstanceId", null)).thenReturn("3");
+    when(preferences.getValue("widgetId", null)).thenReturn("none");
+    Widget widget = new Widget();
+    widget.setId(9L);
+    WidgetService widgetService = mock(WidgetService.class);
+    when(widgetService.getWidgetByPortletId(3L)).thenReturn(widget);
+    LayoutService layoutService = mock(LayoutService.class);
+    Application application = mock(Application.class);
+    ApplicationState state = mock(ApplicationState.class);
+    Portlet windowPreferences = new Portlet();
+    when(application.getState()).thenReturn(state);
+    when(layoutService.getApplicationModel("window")).thenReturn(application);
+    when(layoutService.load(state)).thenReturn(windowPreferences);
+    UIPortlet uiPortlet = mock(UIPortlet.class);
+    when(uiPortlet.getStorageId()).thenReturn("window");
+
+    try (MockedStatic<ExoContainerContext> container = mockStatic(ExoContainerContext.class);
+         MockedStatic<Utils> utils = mockStatic(Utils.class);
+         MockedStatic<UIPortlet> portlets = mockStatic(UIPortlet.class)) {
+      container.when(() -> ExoContainerContext.getService(WidgetService.class)).thenReturn(widgetService);
+      container.when(() -> ExoContainerContext.getService(LayoutService.class)).thenReturn(layoutService);
+      utils.when(Utils::getViewerIdentity).thenReturn(mock(Identity.class));
+      portlets.when(UIPortlet::getCurrentUIPortlet).thenReturn(uiPortlet);
+
+      new WidgetPortlet().checkPreferences(request);
+    }
+
+    verify(preferences).setValue("widgetId", "9");
+    verify(layoutService).save(state, windowPreferences);
+    assertEquals("9", windowPreferences.getValue("widgetId"));
   }
 
   private List<String> initParameterNames(String portletName, String parameter) throws Exception {

@@ -43,6 +43,8 @@ public class WidgetPortletInstancePreferencePlugin implements PortletInstancePre
 
   private static final String WIDGET_ID_PARAM           = "widgetId";
 
+  private static final String PORTLET_INSTANCE_ID_PARAM = "portletInstanceId";
+
   private static final String DATA_INIT_PREFERENCE_NAME = "data.init";
 
   private final WidgetService widgetService;
@@ -67,11 +69,10 @@ public class WidgetPortletInstancePreferencePlugin implements PortletInstancePre
                                                                        preferences.getPreference(DATA_INIT_PREFERENCE_NAME)
                                                                                   .getValue()));
       } else {
-        // no widget id, or one that isn't a whole number, reads as an id no widget has
-        Preference widgetIdPreference = preferences == null ? null : preferences.getPreference(WIDGET_ID_PARAM);
-        long widgetId = widgetIdPreference == null ? 0L : NumberUtils.toLong(widgetIdPreference.getValue());
-        // an export has no reader: an unpublished copy, like an id no widget has, reads as no widget
-        Widget widget = widgetService.getReadableWidget(widgetId, null);
+        long widgetId = readId(preferences, WIDGET_ID_PARAM);
+        // an export has no reader: an unpublished copy, like an id no widget has, reads as no widget;
+        // a window with no widget id renders the widget of its catalog instance
+        Widget widget = widgetId > 0 ? widgetService.getReadableWidget(widgetId, null) : getInstanceWidget(preferences);
         Map<String, String> content = new HashMap<>();
         if (widget == null) {
           // the template starts from an empty widget
@@ -91,5 +92,16 @@ public class WidgetPortletInstancePreferencePlugin implements PortletInstancePre
                           .map(p -> new PortletInstancePreference(p.getName(), p.getValue()))
                           .toList();
     }
+  }
+
+  private Widget getInstanceWidget(Portlet preferences) {
+    long portletInstanceId = readId(preferences, PORTLET_INSTANCE_ID_PARAM);
+    return portletInstanceId > 0 ? widgetService.getWidgetByPortletId(portletInstanceId) : null;
+  }
+
+  // no value, or one that isn't a whole number, reads as 0, an id no widget has
+  private static long readId(Portlet preferences, String name) {
+    Preference preference = preferences == null ? null : preferences.getPreference(name);
+    return preference == null ? 0L : NumberUtils.toLong(preference.getValue());
   }
 }
