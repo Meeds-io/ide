@@ -21,7 +21,14 @@ package io.meeds.ide.model;
 import io.meeds.ide.constant.WidgetType;
 
 /**
- * A file of a page as a page template or an archive holds it
+ * A file of a page as a page template or an archive holds it. Its key is the one
+ * the consent rules of a site know it by, the same in every copy; null in what
+ * was saved without it.
  */
-public record PageResourceData(WidgetType type, String name, String content, String position, boolean enabled) {
+public record PageResourceData(WidgetType type,
+                               String name,
+                               String content,
+                               String position,
+                               boolean enabled,
+                               String consentKey) {
 }

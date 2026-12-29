@@ -65,6 +65,17 @@
     </depends>
   </module>
 
+  <!-- Run by the settings of content's Cookie Consent, which gives the suffix of this name to includeExtensions -->
+  <module>
+    <name>SiteScriptsCookieConsentExtension</name>
+    <script>
+      <path>/js/cookieConsentExtension.bundle.js</path>
+    </script>
+    <depends>
+      <module>extensionRegistry</module>
+    </depends>
+  </module>
+
   <!-- The menu of a site's page is displayed by several applications. Each one runs the modules whose name
        holds the suffix it gives to includeExtensions: the names below are not free. -->
   <module>

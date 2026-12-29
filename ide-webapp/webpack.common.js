@@ -25,6 +25,7 @@ const config = {
   entry: {
     widgetEditor: './src/main/webapp/vue-app/widget-editor/main.js',
     pageResourceExtension: './src/main/webapp/vue-app/page-resource-extension/main.js',
+    cookieConsentExtension: './src/main/webapp/vue-app/cookie-consent-extension/main.js',
     staticApplicationSiteManagementExtension: './src/main/webapp/vue-app/site-management-extension/main.js',
   },
   context: path.resolve(__dirname, '.'),

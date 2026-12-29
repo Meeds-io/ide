@@ -245,7 +245,9 @@ public class PageResourceService {
     write(events -> {
       replacedResources.forEach(resource -> delete(resource.getId()));
       for (int i = 0; i < resources.size(); i++) {
-        createResource(toWidget(pageKey, resources.get(i), i), userId, events);
+        Widget resource = toWidget(pageKey, resources.get(i), i);
+        copyConsentKey(resources.get(i), resource);
+        createResource(resource, userId, events);
       }
     });
   }
@@ -267,6 +269,19 @@ public class PageResourceService {
     pageKeys.forEach(pageKey -> importPageResources(new PageKey(targetSiteKey, pageKey.getName()),
                                                     exportPageResources(pageKey),
                                                     username));
+  }
+
+  /**
+   * @param  siteKey a site
+   * @return         the JavaScript files of its pages, in list order
+   */
+  List<Widget> getSitePagesJsFiles(SiteKey siteKey) {
+    return widgetStorage.getWidgetsWithProperty(PAGE_REF)
+                        .stream()
+                        .filter(resource -> resource.getType() == WidgetType.JS)
+                        .filter(resource -> siteKey.equals(PageKey.parse(getProperty(resource, PAGE_REF)).getSite()))
+                        .sorted(Comparator.comparing((Widget resource) -> getProperty(resource, PAGE_REF)).thenComparing(LIST_ORDER))
+                        .toList();
   }
 
   /**
@@ -340,6 +355,7 @@ public class PageResourceService {
 
   private void updateResource(Widget storedResource, Widget resource, int order, long userId, List<Runnable> events) {
     Widget updatedResource = toWidget(PageKey.parse(getProperty(storedResource, PAGE_REF)), resource, order);
+    copyConsentKey(storedResource, updatedResource);
     if (Objects.equals(getContent(updatedResource), getContent(storedResource))
         && updatedResource.getProperties().equals(storedResource.getProperties())) {
       return;
@@ -397,6 +413,9 @@ public class PageResourceService {
     properties.put(RESOURCE_NAME, data.name());
     properties.put(POSITION, data.position());
     properties.put(ENABLED, String.valueOf(data.enabled()));
+    if (StringUtils.isNotBlank(data.consentKey())) {
+      properties.put(SiteConsentService.CONSENT_KEY, data.consentKey());
+    }
     Widget widget = new Widget();
     widget.setType(data.type());
     widget.setCss(data.type() == WidgetType.CSS ? data.content() : null);
@@ -410,7 +429,15 @@ public class PageResourceService {
                                 getProperty(resource, RESOURCE_NAME),
                                 getContent(resource),
                                 getProperty(resource, POSITION),
-                                Boolean.parseBoolean(getProperty(resource, ENABLED)));
+                                Boolean.parseBoolean(getProperty(resource, ENABLED)),
+                                SiteConsentService.getConsentKey(resource));
+  }
+
+  private void copyConsentKey(Widget source, Widget target) {
+    String consentKey = getProperty(source, SiteConsentService.CONSENT_KEY);
+    if (consentKey != null) {
+      target.getProperties().put(SiteConsentService.CONSENT_KEY, consentKey);
+    }
   }
 
   private static String getRenderPosition(Widget resource) {
