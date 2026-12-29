@@ -110,6 +110,10 @@ class WidgetStorageCacheTest {
     widgetStorage.deleteWidgetById(1L);
     widgetStorage.getWidgetsWithProperty("siteName");
     verify(widgetDAO, times(4)).findAll(any(Specification.class));
+
+    widgetStorage.clearCache();
+    widgetStorage.getWidgetsWithProperty("siteName");
+    verify(widgetDAO, times(5)).findAll(any(Specification.class));
   }
 
   @Test

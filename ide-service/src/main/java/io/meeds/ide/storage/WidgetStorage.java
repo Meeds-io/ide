@@ -83,6 +83,14 @@ public class WidgetStorage {
     widgetDAO.deleteById(widgetId);
   }
 
+  @Caching(evict = {
+      @CacheEvict(value = CACHE_NAME, allEntries = true),
+      @CacheEvict(value = WITH_PROPERTY_CACHE_NAME, allEntries = true),
+  })
+  public void clearCache() {
+    // The annotations empty the caches
+  }
+
   public List<Widget> getWidgetsByProperties(Map<String, String> properties) {
     return widgetDAO.findAll(WidgetQueryBuilder.hasProperties(properties)).stream().map(Utils::fromEntity).toList();
   }
