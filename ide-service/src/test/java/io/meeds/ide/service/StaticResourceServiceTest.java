@@ -32,6 +32,7 @@ import org.exoplatform.commons.utils.CommonsUtils;
 import org.exoplatform.portal.config.UserPortalConfigService;
 import org.exoplatform.portal.config.model.Application;
 import org.exoplatform.portal.config.model.TransientApplicationState;
+import org.exoplatform.portal.mop.page.PageKey;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -62,6 +63,9 @@ class StaticResourceServiceTest {
   private static final String            USERNAME  = "testUser";
 
   private static final String            SITE_NAME = "siteName";
+
+  @MockitoBean
+  private PageResourceService            pageResourceService;
 
   @MockitoBean
   private LayoutAclService               layoutAclService;
@@ -154,6 +158,20 @@ class StaticResourceServiceTest {
                                       .map(Application::getStorageId)
                                       .toList());
     verify(widgetStorage, never()).getWidgetsByProperties(any());
+  }
+
+  @Test
+  void theFilesOfThePageAreRenderedAfterThoseOfTheSite() {
+    NavigationConfigurationService navigationConfigurationService = mock(NavigationConfigurationService.class);
+    COMMONS_UTILS_UTIL.when(() -> CommonsUtils.getService(NavigationConfigurationService.class)).thenReturn(navigationConfigurationService);
+    Widget ofSite = resource(9L, WidgetType.CSS, "a{}", SITE_NAME, "END_OF_BODY", "true");
+    when(widgetStorage.getWidgetsWithProperty("siteName")).thenReturn(List.of(ofSite));
+    PageKey pageKey = PageKey.parse("portal::siteName::home");
+    Widget ofPage = resource(1L, WidgetType.CSS, "b{}", null, "END_OF_BODY", "true");
+    when(pageResourceService.getEnabledResources(pageKey, "END_OF_BODY", USERNAME)).thenReturn(List.of(ofPage));
+
+    List<Application> apps = staticResourceService.getStaticResourceApplications(SITE_NAME, pageKey, "END_OF_BODY", USERNAME);
+    assertEquals(List.of("9", "1"), apps.stream().map(Application::getStorageId).toList());
   }
 
   @Test

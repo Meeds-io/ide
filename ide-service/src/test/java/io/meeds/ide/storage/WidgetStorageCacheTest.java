@@ -110,6 +110,36 @@ class WidgetStorageCacheTest {
     widgetStorage.deleteWidgetById(1L);
     widgetStorage.getWidgetsWithProperty("siteName");
     verify(widgetDAO, times(4)).findAll(any(Specification.class));
+
+    widgetStorage.clearCache();
+    widgetStorage.getWidgetsWithProperty("siteName");
+    verify(widgetDAO, times(5)).findAll(any(Specification.class));
+  }
+
+  @Test
+  void widgetsWithAPropertyValueAreCachedByValueUntilAnyWidgetWrite() {
+    List<Runnable> writes = List.of(() -> widgetStorage.createWidget(widget()),
+                                    () -> widgetStorage.updateWidget(widget()),
+                                    this::deleteWidget,
+                                    widgetStorage::clearCache);
+    int reads = 0;
+    for (Runnable write : writes) {
+      for (int i = 0; i < 2; i++) {
+        widgetStorage.getWidgetsWithPropertyValue("pageRef", "portal::site::home");
+        widgetStorage.getWidgetsWithPropertyValue("pageRef", "portal::site::other");
+      }
+      reads += 2;
+      verify(widgetDAO, times(reads)).findAll(any(Specification.class));
+      write.run();
+    }
+  }
+
+  private void deleteWidget() {
+    try {
+      widgetStorage.deleteWidgetById(1L);
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   @Test

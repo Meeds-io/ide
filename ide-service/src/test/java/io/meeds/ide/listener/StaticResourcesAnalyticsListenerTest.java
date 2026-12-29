@@ -88,4 +88,20 @@ class StaticResourcesAnalyticsListenerTest {
       addStatisticData(captor.capture());
     }
   }
+
+  @Test
+  void aFileOfAPageIsCountedOnThePageSite() {
+    try (MockedStatic<AnalyticsUtils> mockedStatic = mockStatic(AnalyticsUtils.class)) {
+      when(widget.getProperties()).thenReturn(Map.of("pageRef", "portal::aSite::home"));
+      when(widget.getType()).thenReturn(WidgetType.CSS);
+      when(event.getData()).thenReturn(widget);
+      listener.onEvent(event);
+      mockedStatic.verify(() -> AnalyticsUtils.addStatisticData(argThat(statisticData -> {
+        assertEquals("aSite", statisticData.getParameters().get(SITE_NAME));
+        assertEquals("portal::aSite::home", statisticData.getParameters().get("pageRef"));
+        return true;
+      })), times(1));
+    }
+  }
+
 }

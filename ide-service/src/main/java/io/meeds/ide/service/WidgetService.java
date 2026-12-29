@@ -138,6 +138,27 @@ public class WidgetService {
   }
 
   /**
+   * The record of a page's file names its page, which its readers may not know
+   * of, unlike its code, which the page's HTML links to
+   *
+   * @param widget a widget
+   * @param username the reader, null when anonymous
+   * @return true when the widget is the file of a page the reader can't edit
+   */
+  public boolean isRecordRefused(Widget widget, String username) {
+    return isPageFile(widget)
+           && !layoutAclService.canEditPage(PageKey.parse(widget.getProperties().get(PageResourceService.PAGE_REF)), username);
+  }
+
+  /**
+   * @param widget a widget
+   * @return true when the widget is a CSS or JavaScript file of a page
+   */
+  public boolean isPageFile(Widget widget) {
+    return widget.getProperties() != null && widget.getProperties().get(PageResourceService.PAGE_REF) != null;
+  }
+
+  /**
    * The widget as a reader may see it, for the paths that render or export a
    * window's widget rather than answer a request: an unpublished copy the
    * reader may not edit the layout of reads exactly as an id no widget has,

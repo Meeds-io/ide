@@ -49,7 +49,10 @@ public class WidgetRest {
 
   private static final CacheControl CACHE_CONTROL         = CacheControl.maxAge(365, TimeUnit.DAYS).cachePublic();
 
-  /** Every answer about an unpublished copy, the editor's 200 and the 404 alike */
+  /**
+   * Every answer about an unpublished copy or the record of a page's file, the
+   * editor's 200 and the 404 alike
+   */
   private static final CacheControl PRIVATE_CACHE_CONTROL = CacheControl.noStore().cachePrivate();
 
   @Autowired
@@ -115,15 +118,20 @@ public class WidgetRest {
    * Serves a widget read: a published widget as today, with the public
    * year-long cache; an unpublished copy to the editors of its layout only,
    * every answer about it, the 200 and the 404 alike, private and not
-   * stored, and refused as 404 to anyone else; an unknown id answers the
+   * stored, and refused as 404 to anyone else; the record of a page's file,
+   * not its code, refused alike to who can't edit the page; an unknown id
+   * answers the
    * same empty, private 404, so that no answer confirms an id exists
    */
   private <T> ResponseEntity<T> serve(HttpServletRequest request, long id, Function<Widget, T> body, MediaType mediaType) {
     try {
       Widget widget = widgetService.getWidget(id, request.getRemoteUser());
+      if (mediaType == null && widgetService.isRecordRefused(widget, request.getRemoteUser())) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).cacheControl(PRIVATE_CACHE_CONTROL).build();
+      }
       boolean draftCopy = widgetService.isDraftCopy(widget);
       ResponseEntity.BodyBuilder response = ResponseEntity.ok();
-      if (draftCopy) {
+      if (draftCopy || (mediaType == null && widgetService.isPageFile(widget))) {
         response.cacheControl(PRIVATE_CACHE_CONTROL);
       } else if (mediaType != null) {
         response.cacheControl(CACHE_CONTROL);
