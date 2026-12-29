@@ -28,12 +28,14 @@ import static io.meeds.ide.service.WidgetService.IDE_WIDGET_UPDATED_EVENT;
 import static io.meeds.ide.service.WidgetService.NOT_ADMINISTRATOR_USER;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -115,7 +117,8 @@ public class PageResourceService {
   private PageResourceWriter              pageResourceWriter;
 
   /**
-   * @param  pageRef                 the page
+   * @param  pageRef                 the page, or the user's draft of it, whose
+   *                                   files are the page's
    * @param  username                the user who reads
    * @return                         the files the user can edit
    * @throws ObjectNotFoundException when the page doesn't exist or the user may
@@ -124,11 +127,12 @@ public class PageResourceService {
    */
   public PageResources getPageResources(String pageRef, String username) throws ObjectNotFoundException,
                                                                          IllegalAccessException {
-    checkCanEditPage(PageKey.parse(pageRef), username);
+    PageKey pageKey = LayoutDraftService.livePageKey(PageKey.parse(pageRef), username);
+    checkCanEditPage(pageKey, username);
     boolean canEditJs = layoutAclService.isAdministrator(username);
-    return new PageResources(getResources(pageRef).stream()
-                                                  .filter(resource -> canEditJs || resource.getType() == WidgetType.CSS)
-                                                  .toList(),
+    return new PageResources(getResources(pageKey.format()).stream()
+                                                              .filter(resource -> canEditJs || resource.getType() == WidgetType.CSS)
+                                                              .toList(),
                              canEditJs);
   }
 
@@ -136,7 +140,8 @@ public class PageResourceService {
    * Applies at once what a user changed on the files of a page: everything is
    * checked before the first write, and the writes are committed together
    *
-   * @param  pageRef                  the page
+   * @param  pageRef                  the page, or the user's draft of it, whose
+   *                                    files are the page's
    * @param  update                   the files to write and the ones to delete
    * @param  username                 the user who writes
    * @return                          the files of the page, as
@@ -152,7 +157,7 @@ public class PageResourceService {
   public PageResources savePageResources(String pageRef,
                                          PageResourcesUpdate update,
                                          String username) throws ObjectNotFoundException, IllegalAccessException {
-    PageKey pageKey = PageKey.parse(pageRef);
+    PageKey pageKey = LayoutDraftService.livePageKey(PageKey.parse(pageRef), username);
     checkCanEditPage(pageKey, username);
     Map<Long, Widget> storedResources = getResources(pageKey.format()).stream()
                                                                       .collect(Collectors.toMap(Widget::getId,
@@ -173,14 +178,14 @@ public class PageResourceService {
     }
 
     long userId = getUserId(username);
-    write(() -> {
+    write(events -> {
       removedIds.stream().distinct().forEach(this::delete);
       for (int i = 0; i < resources.size(); i++) {
         Widget resource = resources.get(i);
         if (isStored(resource)) {
-          updateResource(storedResources.get(resource.getId()), resource, i, userId);
+          updateResource(storedResources.get(resource.getId()), resource, i, userId, events);
         } else {
-          createResource(toWidget(pageKey, resource, i), userId);
+          createResource(toWidget(pageKey, resource, i), userId, events);
         }
       }
     });
@@ -193,19 +198,18 @@ public class PageResourceService {
    *
    * @param  pageKey  the displayed page, null when there is none
    * @param  position the position in the HTML page
+   * @param  username the user the page is displayed to, null when anonymous
    * @return          the files
    */
-  public List<Widget> getEnabledResources(PageKey pageKey, String position) {
+  public List<Widget> getEnabledResources(PageKey pageKey, String position, String username) {
     if (pageKey == null || position == null) {
       return List.of();
     }
-    return getResources(LayoutDraftService.livePageKey(pageKey)
-                                          .format()).stream()
-                                                    .filter(resource -> Boolean.parseBoolean(getProperty(resource, ENABLED)))
-                                                    .filter(resource -> position.equals(StringUtils.defaultIfEmpty(getProperty(resource,
-                                                                                                                               POSITION),
-                                                                                                                   END_OF_BODY)))
-                                                    .toList();
+    PageKey livePageKey = LayoutDraftService.livePageKey(pageKey, username);
+    return getResources(livePageKey.format()).stream()
+                                             .filter(resource -> Boolean.parseBoolean(getProperty(resource, ENABLED)))
+                                             .filter(resource -> position.equals(getRenderPosition(resource)))
+                                             .toList();
   }
 
   /**
@@ -213,16 +217,7 @@ public class PageResourceService {
    * @return         its files as a template or an archive holds them
    */
   public List<PageResourceData> exportPageResources(PageKey pageKey) {
-    return getResources(LayoutDraftService.livePageKey(pageKey).format()).stream()
-                                                                         .map(resource -> new PageResourceData(resource.getType(),
-                                                                                                               getProperty(resource,
-                                                                                                                           RESOURCE_NAME),
-                                                                                                               getContent(resource),
-                                                                                                               getProperty(resource,
-                                                                                                                           POSITION),
-                                                                                                               Boolean.parseBoolean(getProperty(resource,
-                                                                                                                                                ENABLED))))
-                                                                         .toList();
+    return getResources(pageKey.format()).stream().map(this::toData).toList();
   }
 
   /**
@@ -247,10 +242,10 @@ public class PageResourceService {
       return;
     }
     long userId = getUserId(username);
-    write(() -> {
+    write(events -> {
       replacedResources.forEach(resource -> delete(resource.getId()));
       for (int i = 0; i < resources.size(); i++) {
-        createResource(toWidget(pageKey, resources.get(i), i), userId);
+        createResource(toWidget(pageKey, resources.get(i), i), userId, events);
       }
     });
   }
@@ -279,7 +274,7 @@ public class PageResourceService {
   public void deletePageResources(PageKey pageKey) {
     List<Widget> resources = getResources(pageKey.format());
     if (!resources.isEmpty()) {
-      write(() -> resources.forEach(resource -> delete(resource.getId())));
+      write(events -> resources.forEach(resource -> delete(resource.getId())));
     }
   }
 
@@ -318,27 +313,30 @@ public class PageResourceService {
   }
 
   /**
-   * The widgets are read from a cache until one of them is written: it is
-   * emptied again once the writes are committed, for a read made meanwhile not
-   * to keep the previous files
+   * Commits the writes together, then empties the cache the widgets are read
+   * from, for a read made meanwhile not to keep the previous files there, and
+   * only then broadcasts the events the writes added: none when they failed
    */
-  private void write(Runnable writes) {
+  private void write(Consumer<List<Runnable>> writes) {
+    List<Runnable> events = new ArrayList<>();
     try {
-      pageResourceWriter.write(writes);
+      pageResourceWriter.write(() -> writes.accept(events));
     } finally {
       widgetStorage.clearCache();
     }
+    events.forEach(Runnable::run);
   }
 
-  private void createResource(Widget resource, long userId) {
+  private void createResource(Widget resource, long userId, List<Runnable> events) {
     resource.setCreatorId(userId);
     resource.setModifierId(userId);
     resource.setCreatedDate(LocalDateTime.now());
     resource.setModifiedDate(LocalDateTime.now());
-    listenerService.broadcast(IDE_WIDGET_CREATED_EVENT, null, widgetStorage.createWidget(resource));
+    Widget createdResource = widgetStorage.createWidget(resource);
+    events.add(() -> listenerService.broadcast(IDE_WIDGET_CREATED_EVENT, null, createdResource));
   }
 
-  private void updateResource(Widget storedResource, Widget resource, int order, long userId) {
+  private void updateResource(Widget storedResource, Widget resource, int order, long userId, List<Runnable> events) {
     Widget updatedResource = toWidget(PageKey.parse(getProperty(storedResource, PAGE_REF)), resource, order);
     if (Objects.equals(getContent(updatedResource), getContent(storedResource))
         && updatedResource.getProperties().equals(storedResource.getProperties())) {
@@ -349,7 +347,8 @@ public class PageResourceService {
     updatedResource.setCreatedDate(storedResource.getCreatedDate());
     updatedResource.setModifierId(userId);
     updatedResource.setModifiedDate(LocalDateTime.now());
-    listenerService.broadcast(IDE_WIDGET_UPDATED_EVENT, null, widgetStorage.updateWidget(updatedResource));
+    Widget writtenResource = widgetStorage.updateWidget(updatedResource);
+    events.add(() -> listenerService.broadcast(IDE_WIDGET_UPDATED_EVENT, null, writtenResource));
   }
 
   private void delete(Long id) {
@@ -409,6 +408,18 @@ public class PageResourceService {
     widget.setJs(data.type() == WidgetType.JS ? data.content() : null);
     widget.setProperties(properties);
     return widget;
+  }
+
+  private PageResourceData toData(Widget resource) {
+    return new PageResourceData(resource.getType(),
+                                getProperty(resource, RESOURCE_NAME),
+                                getContent(resource),
+                                getProperty(resource, POSITION),
+                                Boolean.parseBoolean(getProperty(resource, ENABLED)));
+  }
+
+  private static String getRenderPosition(Widget resource) {
+    return StringUtils.defaultIfEmpty(getProperty(resource, POSITION), END_OF_BODY);
   }
 
   private static String getContent(Widget resource) {

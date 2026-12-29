@@ -15,7 +15,7 @@
   String siteName = siteKey.getName();
   PageKey pageKey = portal.getSelectedUserNode()?.getPageRef();
   StaticResourceService staticResourceService = ExoContainerContext.getService(StaticResourceService.class);
-  List<Application> applications = staticResourceService.getStaticResourceApplications(siteName, pageKey, "END_OF_HEAD");
+  List<Application> applications = staticResourceService.getStaticResourceApplications(siteName, pageKey, "END_OF_HEAD", rcontext.getRemoteUser());
   if (CollectionUtils.isEmpty(applications)) {
     return;
   }

@@ -189,12 +189,20 @@ public class StaticResourceService {
    * @param  siteName            the displayed site
    * @param  pageKey             the displayed page, null when there is none
    * @param  applicationPosition the position in the HTML page
+   * @param  username            the user the page is displayed to, null when
+   *                               anonymous
    * @return                     the applications rendering the files of the
    *                               site, then those of the page
    */
-  public List<Application> getStaticResourceApplications(String siteName, PageKey pageKey, String applicationPosition) {
+  public List<Application> getStaticResourceApplications(String siteName,
+                                                          PageKey pageKey,
+                                                          String applicationPosition,
+                                                          String username) {
     List<Application> applications = new ArrayList<>(getStaticResourceApplications(siteName, applicationPosition));
-    pageResourceService.getEnabledResources(pageKey, applicationPosition).stream().map(this::toApplication).forEach(applications::add);
+    pageResourceService.getEnabledResources(pageKey, applicationPosition, username)
+                       .stream()
+                       .map(this::toApplication)
+                       .forEach(applications::add);
     return applications;
   }
 

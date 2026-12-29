@@ -168,9 +168,9 @@ class StaticResourceServiceTest {
     when(widgetStorage.getWidgetsWithProperty("siteName")).thenReturn(List.of(ofSite));
     PageKey pageKey = PageKey.parse("portal::siteName::home");
     Widget ofPage = resource(1L, WidgetType.CSS, "b{}", null, "END_OF_BODY", "true");
-    when(pageResourceService.getEnabledResources(pageKey, "END_OF_BODY")).thenReturn(List.of(ofPage));
+    when(pageResourceService.getEnabledResources(pageKey, "END_OF_BODY", USERNAME)).thenReturn(List.of(ofPage));
 
-    List<Application> apps = staticResourceService.getStaticResourceApplications(SITE_NAME, pageKey, "END_OF_BODY");
+    List<Application> apps = staticResourceService.getStaticResourceApplications(SITE_NAME, pageKey, "END_OF_BODY", USERNAME);
     assertEquals(List.of("9", "1"), apps.stream().map(Application::getStorageId).toList());
   }
 

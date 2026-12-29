@@ -29,9 +29,12 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -42,6 +45,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -178,7 +182,7 @@ class PageResourceServiceTest {
                                                            3L),
                                                     EDITOR);
     assertEquals(List.of("second", "new", "first"), names(saved.resources()));
-    assertEquals(List.of("second", "new", "first"), names(service.getEnabledResources(PAGE, "END_OF_BODY")));
+    assertEquals(List.of("second", "new", "first"), names(service.getEnabledResources(PAGE, "END_OF_BODY", "john")));
     verify(pageResourceWriter, times(1)).write(any());
     verify(widgetStorage).clearCache();
     Widget created = saved.resources().get(1);
@@ -234,6 +238,27 @@ class PageResourceServiceTest {
 
   @Test
   @SneakyThrows
+  void theEventsFollowTheCommitAndTheCacheEviction() {
+    store(1, PAGE, WidgetType.CSS, "stored", 0);
+    String pageRef = PAGE.format();
+    PageResourcesUpdate update = update(List.of(file(1L, WidgetType.CSS, "renamed"), file(null, WidgetType.CSS, "new")));
+    service.savePageResources(pageRef, update, EDITOR);
+    InOrder inOrder = inOrder(pageResourceWriter, widgetStorage, listenerService);
+    inOrder.verify(pageResourceWriter).write(any());
+    inOrder.verify(widgetStorage).clearCache();
+    inOrder.verify(listenerService).broadcast(eq(WidgetService.IDE_WIDGET_UPDATED_EVENT), any(), any());
+    inOrder.verify(listenerService).broadcast(eq(WidgetService.IDE_WIDGET_CREATED_EVENT), any(), any());
+
+    clearInvocations(listenerService, widgetStorage);
+    doThrow(new IllegalStateException("failure")).when(widgetStorage).createWidget(any());
+    PageResourcesUpdate failing = update(List.of(file(1L, WidgetType.CSS, "again"), file(null, WidgetType.CSS, "failing")));
+    assertThrows(IllegalStateException.class, () -> service.savePageResources(pageRef, failing, EDITOR));
+    verify(widgetStorage).clearCache();
+    verifyNoInteractions(listenerService);
+  }
+
+  @Test
+  @SneakyThrows
   void aFileCarriesNoSiteName() {
     Widget file = file(null, WidgetType.CSS, "a");
     file.getProperties().put(StaticResourceService.SITE_NAME, "site");
@@ -252,12 +277,28 @@ class PageResourceServiceTest {
     store(2, PAGE, WidgetType.JS, "head", 1).getProperties().put(StaticResourceService.POSITION, "START_OF_HEAD");
     store(3, PAGE, WidgetType.CSS, "off", 2).getProperties().put(StaticResourceService.ENABLED, "false");
     store(4, OTHER, WidgetType.CSS, "other", 0);
-    assertEquals(List.of("default position"), names(service.getEnabledResources(PAGE, "END_OF_BODY")));
-    assertEquals(List.of("head"), names(service.getEnabledResources(PAGE, "START_OF_HEAD")));
-    assertEquals(List.of(), service.getEnabledResources(PAGE, "END_OF_HEAD"));
-    assertEquals(List.of(), service.getEnabledResources(null, "END_OF_BODY"));
+    assertEquals(List.of("default position"), names(service.getEnabledResources(PAGE, "END_OF_BODY", "john")));
+    assertEquals(List.of("head"), names(service.getEnabledResources(PAGE, "START_OF_HEAD", "john")));
+    assertEquals(List.of(), service.getEnabledResources(PAGE, "END_OF_HEAD", "john"));
+    assertEquals(List.of(), service.getEnabledResources(null, "END_OF_BODY", "john"));
     assertEquals(List.of("default position"),
-                 names(service.getEnabledResources(PageKey.parse("portal::site::home_draft_john"), "END_OF_BODY")));
+                 names(service.getEnabledResources(PageKey.parse("portal::site::home_draft_john"), "END_OF_BODY", "john")));
+  }
+
+  /** A page whose name carries the draft marker keeps its own files */
+  @Test
+  @SneakyThrows
+  void onlyTheUsersOwnDraftUsesTheFilesOfThePageDrafted() {
+    store(1, PAGE, WidgetType.CSS, "home", 0);
+    PageKey notADraft = PageKey.parse("portal::site::home_draft_2027_5f1c");
+    service.savePageResources(notADraft.format(), update(List.of(file(null, WidgetType.CSS, "own"))), EDITOR);
+    assertEquals(List.of("own"), names(service.getEnabledResources(notADraft, "END_OF_BODY", EDITOR)));
+
+    String draftRef = PAGE.format() + "_draft_" + EDITOR;
+    assertEquals(List.of("home"), names(service.getPageResources(draftRef, EDITOR).resources()));
+    service.savePageResources(draftRef, update(List.of(file(1L, WidgetType.CSS, "renamed"))), EDITOR);
+    assertEquals(List.of("renamed"), exportedNames(PAGE.format()));
+    assertEquals(List.of(), exportedNames(draftRef));
   }
 
   @Test
