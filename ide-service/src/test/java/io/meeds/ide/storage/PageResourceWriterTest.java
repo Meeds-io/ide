@@ -81,6 +81,9 @@ class PageResourceWriterTest {
 
   private EntityManager        entityManager;
 
+  /** Held here: the context keeps a weak reference to it only */
+  private PortalContainer      container;
+
   private ExoContainer         previousContainer;
 
   @Configuration
@@ -95,7 +98,7 @@ class PageResourceWriterTest {
     EntityManagerService entityManagerService = mock(EntityManagerService.class);
     when(entityManagerService.getEntityManager()).thenReturn(entityManager);
     when(entityManagerService.getEntityManagerFactory()).thenReturn(entityManagerFactory);
-    PortalContainer container = mock(PortalContainer.class);
+    container = mock(PortalContainer.class);
     when(container.getComponentInstanceOfType(EntityManagerService.class)).thenReturn(entityManagerService);
     previousContainer = ExoContainerContext.getCurrentContainerIfPresent();
     ExoContainerContext.setCurrentContainer(container);

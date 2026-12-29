@@ -116,6 +116,12 @@ class PageResourceServiceTest {
   @SneakyThrows
   void setUp() {
     when(widgetStorage.getWidgetsWithProperty(PageResourceService.PAGE_REF)).thenAnswer(invocation -> List.copyOf(stored));
+    when(widgetStorage.getWidgetsWithPropertyValue(eq(PageResourceService.PAGE_REF),
+                                                   anyString())).thenAnswer(invocation -> stored.stream()
+                                                                                                .filter(resource -> invocation.getArgument(1)
+                                                                                                                              .equals(resource.getProperties()
+                                                                                                                                              .get(PageResourceService.PAGE_REF)))
+                                                                                                .toList());
     when(widgetStorage.createWidget(any())).thenAnswer(invocation -> {
       Widget widget = invocation.getArgument(0);
       widget.setId(++lastId);
@@ -281,6 +287,8 @@ class PageResourceServiceTest {
     assertEquals(List.of("head"), names(service.getEnabledResources(PAGE, "START_OF_HEAD", "john")));
     assertEquals(List.of(), service.getEnabledResources(PAGE, "END_OF_HEAD", "john"));
     assertEquals(List.of(), service.getEnabledResources(null, "END_OF_BODY", "john"));
+    // A page view reads the files of its page only, never those of all pages
+    verify(widgetStorage, never()).getWidgetsWithProperty(any());
     assertEquals(List.of("default position"),
                  names(service.getEnabledResources(PageKey.parse("portal::site::home_draft_john"), "END_OF_BODY", "john")));
   }

@@ -81,6 +81,11 @@
   </div>
 </template>
 <script>
+const ERROR_LABELS = {
+  'pageResource.nameMandatory': 'siteManagement.staticResource.PageResourceNameMandatory',
+  'pageResource.contentMandatory': 'siteManagement.staticResource.PageResourceContentMandatory',
+};
+
 export default {
   data: () => ({
     drawer: false,
@@ -244,13 +249,17 @@ export default {
       }
     },
     apply() {
+      const pageRef = this.pageRef;
       this.saving = true;
-      return this.$pageResourceService.savePageResources(this.pageRef, JSON.parse(this.content), this.removedIds)
+      return this.$pageResourceService.savePageResources(pageRef, JSON.parse(this.content), this.removedIds)
         .then(() => {
           this.$root.$emit('alert-message', this.$t('siteManagement.staticResource.PageResourcesSaveSuccess'), 'success');
-          this.close();
+          // Another page may have been opened meanwhile
+          if (pageRef === this.pageRef) {
+            this.close();
+          }
         })
-        .catch(() => this.$root.$emit('alert-message', this.$t('siteManagement.staticResource.PageResourcesSaveError'), 'error'))
+        .catch(e => this.$root.$emit('alert-message', this.$t(ERROR_LABELS[e.message] || 'siteManagement.staticResource.PageResourcesSaveError'), 'error'))
         .finally(() => this.saving = false);
     },
   },

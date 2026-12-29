@@ -27,8 +27,9 @@
         :aria-label="addLabel"
         class="page-resource-add"
         icon
+        dark
         @click="$emit('add')">
-        <v-icon size="20" class="primary--text">fas fa-plus</v-icon>
+        <v-icon size="20" class="primary">fas fa-plus</v-icon>
       </v-btn>
     </div>
     <draggable
@@ -52,13 +53,14 @@
           {{ resource.properties.resourceName }}
         </div>
         <v-switch
+          :ref="`switch${resource.key}`"
           :input-value="resource.properties.enabled === 'true'"
           :aria-label="$t('siteManagement.staticResource.label.enableFile', {0: resource.properties.resourceName})"
           :ripple="false"
           class="page-resource-switch flex-shrink-0 my-0"
           color="primary"
           hide-details
-          @change="$emit('toggle', resource, !!$event)" />
+          @change="toggle(resource, !!$event)" />
         <v-btn
           :title="$t('siteManagement.staticResource.label.edit')"
           :aria-label="$t('siteManagement.staticResource.label.editFile', {0: resource.properties.resourceName})"
@@ -96,6 +98,17 @@ export default {
     },
   },
   methods: {
+    toggle(resource, enabled) {
+      this.$emit('toggle', resource, enabled);
+      // Vuetify's switch leaves its input's native checked state stale after a
+      // click, and a screen reader announces that one: set it once the click is over
+      window.setTimeout(() => {
+        const input = this.$refs[`switch${resource.key}`]?.[0]?.$el?.querySelector?.('input');
+        if (input) {
+          input.checked = enabled;
+        }
+      });
+    },
     move(index, offset) {
       const target = index + offset;
       if (target < 0 || target >= this.resources.length) {

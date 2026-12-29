@@ -611,4 +611,22 @@ public class WidgetServiceTest {
     return context;
   }
 
+  @Test
+  void theRecordOfAPageFileIsRefusedToWhoCannotEditThePage() {
+    Widget pageFile = new Widget();
+    pageFile.setProperties(Map.of("pageRef", "portal::site::home"));
+    when(layoutAclService.canEditPage(PageKey.parse("portal::site::home"), "editor")).thenReturn(true);
+    assertFalse(widgetService.isRecordRefused(pageFile, "editor"));
+    assertTrue(widgetService.isRecordRefused(pageFile, "viewer"));
+    assertTrue(widgetService.isRecordRefused(pageFile, null));
+
+    assertTrue(widgetService.isPageFile(pageFile));
+
+    Widget siteFile = new Widget();
+    assertFalse(widgetService.isPageFile(siteFile));
+    assertFalse(widgetService.isRecordRefused(siteFile, null));
+    siteFile.setProperties(Map.of("siteName", "site"));
+    assertFalse(widgetService.isRecordRefused(siteFile, null));
+  }
+
 }

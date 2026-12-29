@@ -117,6 +117,32 @@ class WidgetStorageCacheTest {
   }
 
   @Test
+  void widgetsWithAPropertyValueAreCachedByValueUntilAnyWidgetWrite() {
+    List<Runnable> writes = List.of(() -> widgetStorage.createWidget(widget()),
+                                    () -> widgetStorage.updateWidget(widget()),
+                                    this::deleteWidget,
+                                    widgetStorage::clearCache);
+    int reads = 0;
+    for (Runnable write : writes) {
+      for (int i = 0; i < 2; i++) {
+        widgetStorage.getWidgetsWithPropertyValue("pageRef", "portal::site::home");
+        widgetStorage.getWidgetsWithPropertyValue("pageRef", "portal::site::other");
+      }
+      reads += 2;
+      verify(widgetDAO, times(reads)).findAll(any(Specification.class));
+      write.run();
+    }
+  }
+
+  private void deleteWidget() {
+    try {
+      widgetStorage.deleteWidgetById(1L);
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  @Test
   void widgetsByPropertiesAreNotCached() {
     Map<String, String> properties = new HashMap<>();
     properties.put("ownerLayout", "page_1");

@@ -39,7 +39,12 @@ export function savePageResources(pageRef, resources, removedIds) {
     body: JSON.stringify({resources, removedIds}),
   }).then(resp => {
     if (!resp?.ok) {
-      throw new Error('Error when saving the files of the page');
+      return resp.json()
+        .catch(() => null)
+        .then(error => {
+          // The code of what the server refused
+          throw new Error(error?.message || 'Error when saving the files of the page');
+        });
     }
     return resp.json();
   });

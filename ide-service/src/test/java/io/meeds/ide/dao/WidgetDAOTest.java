@@ -103,6 +103,16 @@ class WidgetDAOTest {
   }
 
   @Test
+  void aPropertyAndItsValueSelectTheWidgetsWithAllTheirPropertiesInOneQuery() {
+    List<WidgetEntity> widgets = widgetDAO.findAll(WidgetQueryBuilder.hasProperty("siteName")
+                                                                     .and(WidgetQueryBuilder.hasProperties(Map.of("siteName",
+                                                                                                                  "dw"))));
+    assertEquals(1, widgets.size());
+    assertEquals(Map.of("siteName", "dw", "position", "", "enabled", "true"), widgets.get(0).getProperties());
+    assertEquals(1, SqlRecorder.STATEMENTS.size(), String.join("\n", SqlRecorder.STATEMENTS));
+  }
+
+  @Test
   void hasPropertySelectsNothingForAPropertyNoWidgetCarries() {
     assertEquals(List.of(), widgetDAO.findAll(WidgetQueryBuilder.hasProperty("unknown")));
     assertEquals(1, widgetDAO.findAll(WidgetQueryBuilder.hasProperty("ownerLayout")).size());

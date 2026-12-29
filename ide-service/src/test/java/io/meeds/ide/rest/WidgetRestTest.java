@@ -145,6 +145,22 @@ public class WidgetRestTest {
   }
 
   @Test
+  void theRecordOfAPageFileIsPrivateAndItsCodePublic() throws Exception {
+    when(widgetService.getWidget(eq(2l), any())).thenReturn(widget);
+    when(widgetService.isPageFile(widget)).thenReturn(true);
+    when(widgetService.isRecordRefused(eq(widget), isNull())).thenReturn(true);
+    mockMvc.perform(get(REST_PATH + "/2"))
+           .andExpect(status().isNotFound())
+           .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
+    mockMvc.perform(get(REST_PATH + "/2").with(testSimpleUser()))
+           .andExpect(status().isOk())
+           .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")));
+    mockMvc.perform(get(REST_PATH + "/2/css"))
+           .andExpect(status().isOk())
+           .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("public")));
+  }
+
+  @Test
   void getWidgetHtmlAnonymouslyWhenNotFound() throws Exception {
     when(widgetService.getWidget(eq(2l), isNull())).thenThrow(ObjectNotFoundException.class);
     ResultActions response = mockMvc.perform(get(REST_PATH + "/2/html"));

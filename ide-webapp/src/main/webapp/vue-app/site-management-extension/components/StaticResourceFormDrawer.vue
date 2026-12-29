@@ -160,6 +160,9 @@ export default {
       return this.resource ? this.$t('siteManagement.staticResource.label.update') : this.$t('siteManagement.staticResource.label.save');
     },
     disableSaveButton() {
+      if (this.local && (!this.StaticResourceName?.trim() || !this.content?.trim())) {
+        return true;
+      }
       return !this.resourceChanged || (!this.isApplication && !this.content) || !this.StaticResourceName;
     },
     disableNextButton() {

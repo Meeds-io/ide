@@ -258,13 +258,15 @@ public class PageResourceService {
    * @param username      the user who makes the site, null when unknown
    */
   public void copySitePageResources(SiteKey sourceSiteKey, SiteKey targetSiteKey, String username) {
-    getAllResources().stream()
-                     .map(resource -> PageKey.parse(getProperty(resource, PAGE_REF)))
-                     .filter(pageKey -> sourceSiteKey.equals(pageKey.getSite()))
-                     .distinct()
-                     .forEach(pageKey -> importPageResources(new PageKey(targetSiteKey, pageKey.getName()),
-                                                             exportPageResources(pageKey),
-                                                             username));
+    List<PageKey> pageKeys = widgetStorage.getWidgetsWithProperty(PAGE_REF)
+                                          .stream()
+                                          .map(resource -> PageKey.parse(getProperty(resource, PAGE_REF)))
+                                          .filter(pageKey -> sourceSiteKey.equals(pageKey.getSite()))
+                                          .distinct()
+                                          .toList();
+    pageKeys.forEach(pageKey -> importPageResources(new PageKey(targetSiteKey, pageKey.getName()),
+                                                    exportPageResources(pageKey),
+                                                    username));
   }
 
   /**
@@ -360,14 +362,7 @@ public class PageResourceService {
   }
 
   private List<Widget> getResources(String pageRef) {
-    return getAllResources().stream()
-                            .filter(resource -> pageRef.equals(getProperty(resource, PAGE_REF)))
-                            .sorted(LIST_ORDER)
-                            .toList();
-  }
-
-  private List<Widget> getAllResources() {
-    return widgetStorage.getWidgetsWithProperty(PAGE_REF);
+    return widgetStorage.getWidgetsWithPropertyValue(PAGE_REF, pageRef).stream().sorted(LIST_ORDER).toList();
   }
 
   private long getUserId(String username) {
