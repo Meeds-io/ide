@@ -19,6 +19,7 @@
 package io.meeds.ide.listener;
 
 import static io.meeds.analytics.utils.AnalyticsUtils.addStatisticData;
+import static io.meeds.ide.service.PageResourceService.PAGE_REF;
 import static io.meeds.ide.service.StaticResourceService.SITE_NAME;
 import static io.meeds.ide.service.WidgetService.IDE_WIDGET_CREATED_EVENT;
 
@@ -28,6 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
+import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.services.listener.Asynchronous;
 import org.exoplatform.services.listener.Event;
 import org.exoplatform.services.listener.Listener;
@@ -62,7 +64,13 @@ public class StaticResourcesAnalyticsListener extends Listener<String, Widget> {
     statisticData.setSubModule("layout");
     statisticData.setOperation("addStatisticResource");
     statisticData.setUserId(widget.getCreatorId());
-    statisticData.addKeyword(SITE_NAME, widget.getProperties().get(SITE_NAME));
+    String pageRef = widget.getProperties().get(PAGE_REF);
+    if (pageRef == null) {
+      statisticData.addKeyword(SITE_NAME, widget.getProperties().get(SITE_NAME));
+    } else {
+      statisticData.addKeyword(SITE_NAME, PageKey.parse(pageRef).getSite().getName());
+      statisticData.addKeyword(PAGE_REF, pageRef);
+    }
     statisticData.addKeyword(STATISTICS_TYPE_PARAM, widget.getType());
     addStatisticData(statisticData);
   }

@@ -29,6 +29,7 @@ import org.exoplatform.commons.utils.CommonsUtils;
 import org.exoplatform.portal.config.UserPortalConfigService;
 import org.exoplatform.portal.config.model.Application;
 import org.exoplatform.portal.config.model.TransientApplicationState;
+import org.exoplatform.portal.mop.page.PageKey;
 import org.exoplatform.portal.pom.spi.portlet.PortletBuilder;
 import org.exoplatform.services.listener.ListenerService;
 import org.exoplatform.social.core.identity.model.Identity;
@@ -60,9 +61,9 @@ public class StaticResourceService {
 
   public static final String             WIDGET_ID              = "widgetId";
 
-  private static final String            SPACE_SITE_TYPE_PREFIX = "/spaces/";
+  public static final String             END_OF_BODY            = "END_OF_BODY";
 
-  private static final String            END_OF_BODY            = "END_OF_BODY";
+  private static final String            SPACE_SITE_TYPE_PREFIX = "/spaces/";
 
   private static final String            TRUE                   = "true";
 
@@ -80,6 +81,9 @@ public class StaticResourceService {
 
   @Autowired
   private UserPortalConfigService        userPortalConfigService;
+
+  @Autowired
+  private PageResourceService            pageResourceService;
 
   private NavigationConfigurationService navigationConfigurationService;
 
@@ -178,6 +182,27 @@ public class StaticResourceService {
         && (getNavigationConfigurationService().isMetaSiteNavigation(siteName) || siteName.startsWith(SPACE_SITE_TYPE_PREFIX))) {
       applications.addAll(getApplicationsBySite(userPortalConfigService.getMetaPortal(), applicationPosition));
     }
+    return applications;
+  }
+
+  /**
+   * @param  siteName            the displayed site
+   * @param  pageKey             the displayed page, null when there is none
+   * @param  applicationPosition the position in the HTML page
+   * @param  username            the user the page is displayed to, null when
+   *                               anonymous
+   * @return                     the applications rendering the files of the
+   *                               site, then those of the page
+   */
+  public List<Application> getStaticResourceApplications(String siteName,
+                                                          PageKey pageKey,
+                                                          String applicationPosition,
+                                                          String username) {
+    List<Application> applications = new ArrayList<>(getStaticResourceApplications(siteName, applicationPosition));
+    pageResourceService.getEnabledResources(pageKey, applicationPosition, username)
+                       .stream()
+                       .map(this::toApplication)
+                       .forEach(applications::add);
     return applications;
   }
 

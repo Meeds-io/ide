@@ -65,5 +65,122 @@
     </depends>
   </module>
 
+  <!-- The menu of a site's page is displayed by several applications. Each one runs the modules whose name
+       holds the suffix it gives to includeExtensions: the names below are not free. -->
+  <module>
+    <name>PageResourceSiteNavigationExtension</name>
+    <load-group>SiteNavigationGRP</load-group>
+    <script>
+      <path>/js/pageResourceExtension.bundle.js</path>
+    </script>
+    <depends>
+      <module>extensionRegistry</module>
+    </depends>
+    <depends>
+      <module>eXoVueI18n</module>
+    </depends>
+    <depends>
+      <module>vue</module>
+    </depends>
+    <depends>
+      <module>commonVueComponents</module>
+    </depends>
+    <depends>
+      <module>vueDraggable</module>
+    </depends>
+  </module>
+
+  <module>
+    <name>PageResourceSiteManagementExtension</name>
+    <load-group>SiteManagementGRP</load-group>
+    <script>
+      <path>/js/pageResourceExtension.bundle.js</path>
+    </script>
+    <depends>
+      <module>extensionRegistry</module>
+    </depends>
+    <depends>
+      <module>eXoVueI18n</module>
+    </depends>
+    <depends>
+      <module>vue</module>
+    </depends>
+    <depends>
+      <module>commonVueComponents</module>
+    </depends>
+    <depends>
+      <module>vueDraggable</module>
+    </depends>
+  </module>
+
+  <module>
+    <name>PageResourceSiteTemplateManagementExtension</name>
+    <load-group>SiteTemplateManagementGRP</load-group>
+    <script>
+      <path>/js/pageResourceExtension.bundle.js</path>
+    </script>
+    <depends>
+      <module>extensionRegistry</module>
+    </depends>
+    <depends>
+      <module>eXoVueI18n</module>
+    </depends>
+    <depends>
+      <module>vue</module>
+    </depends>
+    <depends>
+      <module>commonVueComponents</module>
+    </depends>
+    <depends>
+      <module>vueDraggable</module>
+    </depends>
+  </module>
+
+  <module>
+    <name>PageResourceManageSpacesExtension</name>
+    <load-group>ManageSpaceGRP</load-group>
+    <script>
+      <path>/js/pageResourceExtension.bundle.js</path>
+    </script>
+    <depends>
+      <module>extensionRegistry</module>
+    </depends>
+    <depends>
+      <module>eXoVueI18n</module>
+    </depends>
+    <depends>
+      <module>vue</module>
+    </depends>
+    <depends>
+      <module>commonVueComponents</module>
+    </depends>
+    <depends>
+      <module>vueDraggable</module>
+    </depends>
+  </module>
+
+  <module>
+    <name>PageResourceSpaceTemplateManagementExtension</name>
+    <load-group>SpaceTemplateManagement</load-group>
+    <script>
+      <path>/js/pageResourceExtension.bundle.js</path>
+    </script>
+    <depends>
+      <module>extensionRegistry</module>
+    </depends>
+    <depends>
+      <module>eXoVueI18n</module>
+    </depends>
+    <depends>
+      <module>vue</module>
+    </depends>
+    <depends>
+      <module>commonVueComponents</module>
+    </depends>
+    <depends>
+      <module>vueDraggable</module>
+    </depends>
+  </module>
+
 </gatein-resources>
 

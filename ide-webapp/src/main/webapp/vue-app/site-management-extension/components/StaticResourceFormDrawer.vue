@@ -18,7 +18,7 @@
 -->
 <template>
   <exo-drawer
-    id="StaticResourceFormDrawer"
+    :id="local ? 'pageResourceFormDrawer' : 'StaticResourceFormDrawer'"
     ref="drawer"
     v-model="drawer"
     :right="!$vuetify.rtl"
@@ -109,6 +109,14 @@
 <script>
 
 export default {
+  props: {
+    // Hands the file over to the parent through the 'save' event, instead of
+    // saving it on the site
+    local: {
+      type: Boolean,
+      default: false,
+    },
+  },
   data: () => ({
     drawer: false,
     StaticResourceName: '',
@@ -142,16 +150,19 @@ export default {
       return this.setting?.siteName;
     },
     drawerTitle() {
-      const action = this.resourceId ? 'update' : 'add';
+      const action = this.resource ? 'update' : 'add';
       if (this.isApplication) {
         return this.$t(`siteManagement.staticResource.label.${action}CustomApp`);
       }
       return this.resourceType === 'css' ? this.$t(`siteManagement.staticResource.label.${action}Css`) : this.$t(`siteManagement.staticResource.label.${action}Js`);
     },
     saveButtonLabel() {
-      return this.resourceId ? this.$t('siteManagement.staticResource.label.update') : this.$t('siteManagement.staticResource.label.save');
+      return this.resource ? this.$t('siteManagement.staticResource.label.update') : this.$t('siteManagement.staticResource.label.save');
     },
     disableSaveButton() {
+      if (this.local && (!this.StaticResourceName?.trim() || !this.content?.trim())) {
+        return true;
+      }
       return !this.resourceChanged || (!this.isApplication && !this.content) || !this.StaticResourceName;
     },
     disableNextButton() {
@@ -173,8 +184,10 @@ export default {
     }
   },
   created() {
-    this.$root.$on('open-site-static-resource-form-drawer', this.open);
-    this.$root.$on('refresh-site-static-resources', this.close);
+    if (!this.local) {
+      this.$root.$on('open-site-static-resource-form-drawer', this.open);
+      this.$root.$on('refresh-site-static-resources', this.close);
+    }
   },
   beforeDestroy() {
     this.$root.$off('open-site-static-resource-form-drawer', this.open);
@@ -182,7 +195,7 @@ export default {
   },
   methods: {
     open(setting) {
-      if (setting?.id) {
+      if (setting?.properties) {
         this.resource = setting;
         this.setting = {
           ...{
@@ -207,7 +220,6 @@ export default {
       this.$refs.drawer.close();
     },
     save() {
-      this.loading = true;
       const properties = {
         siteName: this.siteName,
         resourceName: this.StaticResourceName,
@@ -220,6 +232,12 @@ export default {
         type: this.resourceType.toUpperCase(),
         properties: properties
       };
+      if (this.local) {
+        this.$emit('save', resource);
+        this.close();
+        return;
+      }
+      this.loading = true;
       if (this.resourceId) {
         resource.id = this.resourceId;
         this.$widgetService.updateWidget(resource).then(() => {
