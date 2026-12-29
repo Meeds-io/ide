@@ -341,6 +341,14 @@ class PageResourceServiceTest {
   }
 
   @Test
+  void aPageImportedWithoutFilesLosesThoseItHas() {
+    store(1, PAGE, WidgetType.CSS, "previous", 0);
+    store(2, OTHER, WidgetType.CSS, "other", 0);
+    service.importPageResources(PAGE, List.of(), EDITOR);
+    assertEquals(List.of("other"), names(stored));
+  }
+
+  @Test
   void deletesTheFilesOfADeletedPageButNotThoseOfThePageDrafted() {
     store(1, PAGE, WidgetType.CSS, "css", 0);
     store(2, OTHER, WidgetType.CSS, "other", 0);

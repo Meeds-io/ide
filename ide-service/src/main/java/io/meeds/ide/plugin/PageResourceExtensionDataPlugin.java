@@ -57,8 +57,9 @@ public class PageResourceExtensionDataPlugin implements PageExtensionDataPlugin 
 
   @Override
   public void importData(PageKey pageKey, String data, String username) {
-    pageResourceService.importPageResources(pageKey, JsonUtils.fromJsonString(data, new TypeReference<>() {
-    }), username);
+    List<PageResourceData> resources = data == null ? List.of() : JsonUtils.fromJsonString(data, new TypeReference<>() {
+    });
+    pageResourceService.importPageResources(pageKey, resources, username);
   }
 
 }

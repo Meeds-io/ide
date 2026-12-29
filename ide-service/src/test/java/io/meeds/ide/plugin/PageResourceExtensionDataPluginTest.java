@@ -60,6 +60,9 @@ class PageResourceExtensionDataPluginTest {
     String data = plugin.exportData(PAGE);
     plugin.importData(PAGE, data, "john");
     verify(pageResourceService).importPageResources(PAGE, files, "john");
+    // Made from a page without files, the page keeps none
+    plugin.importData(PAGE, null, "john");
+    verify(pageResourceService).importPageResources(PAGE, List.of(), "john");
   }
 
   /** The bridge shows another add-on the beans annotated with Service only */
