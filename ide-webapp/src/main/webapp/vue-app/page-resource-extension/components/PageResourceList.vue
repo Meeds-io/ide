@@ -18,7 +18,7 @@
 -->
 <template>
   <div class="page-resource-list">
-    <div class="d-flex pb-2 pt-4 align-center">
+    <div class="d-flex pb-2 pt-4 align-center text-start">
       <div class="font-weight-bold flex-grow-1">
         {{ title }}
       </div>
@@ -39,7 +39,7 @@
       <div
         v-for="(resource, index) in resources"
         :key="resource.key"
-        class="page-resource-item d-flex align-center border-color border-radius ps-2 mb-2">
+        class="page-resource-item d-flex align-center text-start border-color border-radius ps-2 mb-2">
         <v-btn
           :title="$t('siteManagement.staticResource.label.reorder')"
           :aria-label="$t('siteManagement.staticResource.label.reorderFile', {0: resource.properties.resourceName})"
