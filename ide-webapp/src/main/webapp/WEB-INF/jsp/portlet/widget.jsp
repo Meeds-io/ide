@@ -3,13 +3,13 @@
 <%@page import="java.time.ZoneOffset"%>
 <%@page import="io.meeds.ide.service.WidgetService"%>
 <%@page import="org.exoplatform.container.ExoContainerContext"%>
+<%@page import="io.meeds.ide.portlet.WidgetPortlet"%>
 <%@taglib uri="http://java.sun.com/portlet_2_0" prefix="portlet"%>
 <portlet:defineObjects />
 <%
-  String[] widgetIdValues = (String[]) request.getAttribute("widgetId");
-  String widgetId = widgetIdValues[0];
-  Widget widget = ExoContainerContext.getService(WidgetService.class)
-      .getReadableWidget(Long.parseLong(widgetId), request.getRemoteUser());
+  Long widgetId = WidgetPortlet.toId((String[]) request.getAttribute("widgetId"));
+  Widget widget = widgetId == null ? null : ExoContainerContext.getService(WidgetService.class)
+      .getReadableWidget(widgetId, request.getRemoteUser());
   if (widget != null) {
     long widgetLastModified = widget.getModifiedDate()
        .toEpochSecond(ZoneOffset.UTC);

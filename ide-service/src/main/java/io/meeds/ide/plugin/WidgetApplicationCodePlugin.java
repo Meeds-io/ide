@@ -42,9 +42,12 @@ import jakarta.annotation.PostConstruct;
  * the order {@link WidgetService#readWidgetCodeOnApplication} reads it: a
  * data.init the window still carries, else the widget its widgetId names,
  * else the catalog instance's widget. Glue over {@link WidgetService}.
- * A widget placed while no catalog instance carries it is a window with an
- * empty data.init: its first render, or its first code write, gives it a
- * widget of its own, so that placing a widget never touches another.
+ * A widget placed while no catalog instance carries it takes an empty
+ * data.init: its first render, or its first code write, gives it a widget of
+ * its own, so that placing a widget never touches another. Administrators alone
+ * write data.init: the layout API keeps another user's value only when a
+ * section template or a portlet instance holds it. Otherwise the window has no
+ * widget until an administrator writes its code with update_widget_code.
  */
 @Component
 public class WidgetApplicationCodePlugin implements ApplicationCodePlugin {
