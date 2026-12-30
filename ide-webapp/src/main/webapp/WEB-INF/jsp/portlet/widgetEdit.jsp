@@ -1,10 +1,10 @@
+<%@page import="io.meeds.ide.portlet.WidgetPortlet"%>
 <%@ taglib uri="http://java.sun.com/portlet_2_0" prefix="portlet" %>
 <portlet:defineObjects />
 <%
-  String[] widgetIdValues = (String[]) request.getAttribute("widgetId");
-  String widgetId = widgetIdValues[0];
-  String[] portletInstanceValues = (String[]) request.getAttribute("portletInstanceId");
-  String portletInstanceId = (portletInstanceValues != null && portletInstanceValues.length > 0) ? portletInstanceValues[0] : null;
+  Long widgetId = WidgetPortlet.toId((String[]) request.getAttribute("widgetId"));
+  Long portletInstanceId = WidgetPortlet.toId((String[]) request.getAttribute("portletInstanceId"));
+  if (widgetId != null) {
 %>
 <div class="VuetifyApp">
   <div data-app="true"
@@ -15,3 +15,4 @@
     </script>
   </div>
 </div>
+<% } %>

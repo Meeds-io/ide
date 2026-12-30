@@ -247,6 +247,17 @@ public class WidgetServiceTest {
   }
 
   @Test
+  public void aWindowWhoseIdsAreTooLargeToBeNumbersReadsAsAWindowWithoutAWidget() {
+    String tooLarge = "99999999999999999999";
+
+    assertNull(widgetService.readWidgetCodeOnApplication(context(20,
+                                                                 Map.of("widgetId", tooLarge, "portletInstanceId", tooLarge))));
+
+    verify(widgetStorage, never()).getWidget(anyLong());
+    verify(widgetStorage, never()).getWidgetByPortletId(anyLong());
+  }
+
+  @Test
   public void aSharedWidgetIsCopiedForTheDraftWindowAndTheWindowPointedAtTheCopyInOneWrite() throws Exception {
     ApplicationSettingsContext window = lockedWindow(21, Map.of("widgetId", "5"));
     Widget shared = new Widget();
@@ -424,7 +435,15 @@ public class WidgetServiceTest {
     ApplicationState otherState = mock(ApplicationState.class);
     when(other.getState()).thenReturn(otherState);
     when(layoutService.getId(otherState)).thenReturn("content/Links");
-    when(page.getChildren()).thenReturn(new ArrayList<>(List.of(window, other)));
+    // a window whose widgetId is too large to be a number references no copy
+    Application unreadable = mock(Application.class);
+    ApplicationState unreadableState = mock(ApplicationState.class);
+    when(unreadable.getState()).thenReturn(unreadableState);
+    when(layoutService.getId(unreadableState)).thenReturn("ide/WidgetPortlet");
+    Portlet unreadablePreferences = new Portlet();
+    unreadablePreferences.setValue("widgetId", "99999999999999999999");
+    when(layoutService.load(unreadableState)).thenReturn(unreadablePreferences);
+    when(page.getChildren()).thenReturn(new ArrayList<>(List.of(unreadable, window, other)));
     when(identityManager.getOrCreateUserIdentity(USERNAME)).thenReturn(identity);
     when(identity.getId()).thenReturn("1");
 
