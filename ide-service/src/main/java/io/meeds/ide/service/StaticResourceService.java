@@ -178,11 +178,23 @@ public class StaticResourceService {
 
   public List<Application> getStaticResourceApplications(String siteName, String applicationPosition) {
     List<Application> applications = new ArrayList<>(getApplicationsBySite(siteName, applicationPosition));
-    if (!StringUtils.equals(userPortalConfigService.getMetaPortal(), siteName)
-        && (getNavigationConfigurationService().isMetaSiteNavigation(siteName) || siteName.startsWith(SPACE_SITE_TYPE_PREFIX))) {
+    if (isDisplayingMetaSiteResources(siteName)) {
       applications.addAll(getApplicationsBySite(userPortalConfigService.getMetaPortal(), applicationPosition));
     }
     return applications;
+  }
+
+  /**
+   * @param  siteName a site
+   * @return          the JavaScript files its pages load whatever the page: its
+   *                  own, then those of the default site when it displays them
+   */
+  List<Widget> getDisplayedSiteJsFiles(String siteName) {
+    List<Widget> resources = new ArrayList<>(getSiteJsFiles(siteName));
+    if (isDisplayingMetaSiteResources(siteName)) {
+      resources.addAll(getSiteJsFiles(userPortalConfigService.getMetaPortal()));
+    }
+    return resources;
   }
 
   /**
@@ -219,6 +231,17 @@ public class StaticResourceService {
     Widget createdWidget = widgetStorage.createWidget(widget);
     listenerService.broadcast(IDE_WIDGET_CREATED_EVENT, null, createdWidget);
     return createdWidget;
+  }
+
+  private List<Widget> getSiteJsFiles(String siteName) {
+    return getAllStaticResources().stream()
+                                  .filter(widget -> widget.getType() == WidgetType.JS && isOfSite(widget, siteName))
+                                  .toList();
+  }
+
+  private boolean isDisplayingMetaSiteResources(String siteName) {
+    return !StringUtils.equals(userPortalConfigService.getMetaPortal(), siteName)
+           && (getNavigationConfigurationService().isMetaSiteNavigation(siteName) || siteName.startsWith(SPACE_SITE_TYPE_PREFIX));
   }
 
   private List<Application> getApplicationsBySite(String siteName, String applicationPosition) {

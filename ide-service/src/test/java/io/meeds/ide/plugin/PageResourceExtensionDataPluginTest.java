@@ -54,8 +54,8 @@ class PageResourceExtensionDataPluginTest {
   void importsWhatItExported() {
     assertNull(plugin.exportData(PAGE));
 
-    List<PageResourceData> files = List.of(new PageResourceData(WidgetType.CSS, "a", "a{}", "", true),
-                                           new PageResourceData(WidgetType.JS, "b", "run()", "END_OF_HEAD", false));
+    List<PageResourceData> files = List.of(new PageResourceData(WidgetType.CSS, "a", "a{}", "", true, null),
+                                           new PageResourceData(WidgetType.JS, "b", "run()", "END_OF_HEAD", false, null));
     when(pageResourceService.exportPageResources(PAGE)).thenReturn(files);
     String data = plugin.exportData(PAGE);
     plugin.importData(PAGE, data, "john");

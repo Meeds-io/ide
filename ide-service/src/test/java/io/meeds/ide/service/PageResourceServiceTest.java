@@ -310,6 +310,40 @@ class PageResourceServiceTest {
   }
 
   @Test
+  @SneakyThrows
+  void aCopyKeepsTheKeyOfTheFirstFileAcrossCopiesAndUpdates() {
+    store(1, PAGE, WidgetType.JS, "js", 0);
+    String key = SiteConsentService.getConsentKey(stored.get(0));
+
+    service.copySitePageResources(PAGE.getSite(), SiteKey.portal("copy"), ADMIN);
+    service.copySitePageResources(SiteKey.portal("copy"), SiteKey.portal("copyOfCopy"), ADMIN);
+
+    Widget copy = service.getSitePagesJsFiles(SiteKey.portal("copyOfCopy")).get(0);
+    assertEquals(key, SiteConsentService.getConsentKey(copy));
+
+    Widget update = new Widget();
+    update.setId(copy.getId());
+    update.setType(WidgetType.JS);
+    update.setJs("changed()");
+    update.setProperties(Map.of("resourceName", "renamed", SiteConsentService.CONSENT_KEY, "js-forged"));
+    service.savePageResources("portal::copyOfCopy::home", new PageResourcesUpdate(List.of(update), List.of()), ADMIN);
+
+    copy = service.getSitePagesJsFiles(SiteKey.portal("copyOfCopy")).get(0);
+    assertEquals("changed()", copy.getJs());
+    assertEquals(key, SiteConsentService.getConsentKey(copy));
+  }
+
+  @Test
+  void listsTheJavaScriptFilesOfTheSitePagesOnly() {
+    store(1, PAGE, WidgetType.CSS, "css", 0);
+    store(2, PAGE, WidgetType.JS, "second", 2);
+    store(3, PAGE, WidgetType.JS, "first", 1);
+    store(4, PageKey.parse("portal::elsewhere::home"), WidgetType.JS, "elsewhere", 0);
+
+    assertEquals(List.of(3l, 2l), service.getSitePagesJsFiles(PAGE.getSite()).stream().map(Widget::getId).toList());
+  }
+
+  @Test
   void copiesTheFilesOfASitePagesAndTheJavaScriptOnesForAnAdministratorOnly() {
     store(1, PAGE, WidgetType.CSS, "css", 0);
     store(2, PAGE, WidgetType.JS, "js", 1);
@@ -331,7 +365,7 @@ class PageResourceServiceTest {
   @Test
   void anImportReplacesTheFilesOfThePageAndKeepsTheirSettings() {
     store(1, PAGE, WidgetType.CSS, "previous", 0);
-    PageResourceData data = new PageResourceData(WidgetType.CSS, "imported", "a{}", "START_OF_HEAD", false);
+    PageResourceData data = new PageResourceData(WidgetType.CSS, "imported", "a{}", "START_OF_HEAD", false, "js-9-9");
     service.importPageResources(PAGE, List.of(data), EDITOR);
     assertEquals(List.of(data), service.exportPageResources(PAGE));
 
